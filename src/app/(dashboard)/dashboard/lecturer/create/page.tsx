@@ -7,9 +7,11 @@ import * as z from 'zod';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { ArrowLeft, FilePlus, Loader2, Paperclip, X } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { ArrowLeft, FilePlus, Loader2, PlusCircle, Paperclip, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { addAssignment } from '@/lib/data';
 import { useRouter } from 'next/navigation';
@@ -28,7 +30,89 @@ const assignmentSchema = z.object({
   description: z.string().min(20, 'Description must be at least 20 characters long.'),
 });
 
+const newCourseSchema = z.object({
+    name: z.string().min(3, "Course name must be at least 3 characters."),
+    code: z.string().min(3, "Course code must be at least 3 characters."),
+});
+
 type AssignmentFormValues = z.infer<typeof assignmentSchema>;
+type NewCourseFormValues = z.infer<typeof newCourseSchema>;
+
+function CreateCourseDialog({ lecturerId, onCourseCreated }: { lecturerId: string, onCourseCreated: (newCourse: Course) => void }) {
+    const { toast } = useToast();
+    const [isCreating, setIsCreating] = useState(false);
+    const [open, setOpen] = useState(false);
+    const form = useForm<NewCourseFormValues>({
+        resolver: zodResolver(newCourseSchema),
+        defaultValues: { name: '', code: '' },
+    });
+
+    async function onSubmit(data: NewCourseFormValues) {
+        setIsCreating(true);
+        const { data: newCourse, error } = await supabase
+            .from('courses')
+            .insert({ ...data, lecturer_id: lecturerId })
+            .select()
+            .single();
+        
+        setIsCreating(false);
+
+        if (error) {
+            toast({ variant: 'destructive', title: "Error creating course", description: error.message });
+        } else {
+            toast({ title: "Course Created", description: `"${newCourse.name}" has been successfully created.` });
+            onCourseCreated(newCourse);
+            form.reset();
+            setOpen(false); // Close the dialog
+        }
+    }
+    
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button variant="outline" size="sm">
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Create New Course
+                </Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Create a New Course</DialogTitle>
+                    <DialogDescription>
+                        Fill in the details below to add a new course. You can then select it for your assignment.
+                    </DialogDescription>
+                </DialogHeader>
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 py-4">
+                        <FormField control={form.control} name="name" render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Course Name</FormLabel>
+                                <FormControl><Input placeholder="e.g. Introduction to AI" {...field} /></FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )} />
+                        <FormField control={form.control} name="code" render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Course Code</FormLabel>
+                                <FormControl><Input placeholder="e.g. CS101" {...field} /></FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )} />
+                        <DialogFooter>
+                            <DialogClose asChild>
+                                <Button type="button" variant="secondary">Cancel</Button>
+                            </DialogClose>
+                            <Button type="submit" disabled={isCreating}>
+                                {isCreating && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                Create Course
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </Form>
+            </DialogContent>
+        </Dialog>
+    )
+}
 
 export default function CreateAssignmentPage() {
     const { user } = useAuth();
@@ -47,26 +131,30 @@ export default function CreateAssignmentPage() {
         },
     });
 
-    useEffect(() => {
-        async function fetchCourses() {
-            if (!user) return;
-            setLoadingCourses(true);
-            const { data, error } = await supabase
-                .from('courses')
-                .select('*')
-                .eq('lecturer_id', user.id);
-            
-            if (error) {
-                toast({ variant: 'destructive', title: 'Error fetching courses', description: error.message });
-            } else {
-                setCourses(data);
-            }
-            setLoadingCourses(false);
+    const fetchCourses = async () => {
+        if (!user) return;
+        setLoadingCourses(true);
+        const { data, error } = await supabase
+            .from('courses')
+            .select('*')
+            .eq('lecturer_id', user.id);
+        
+        if (error) {
+            toast({ variant: 'destructive', title: 'Error fetching courses', description: error.message });
+        } else {
+            setCourses(data);
         }
+        setLoadingCourses(false);
+    }
 
+    useEffect(() => {
         fetchCourses();
     }, [user, toast]);
 
+    const handleCourseCreated = (newCourse: Course) => {
+        setCourses(prev => [...prev, newCourse]);
+        form.setValue('course_id', newCourse.id);
+    }
 
     const { formState: { isSubmitting } } = form;
 
@@ -128,20 +216,27 @@ export default function CreateAssignmentPage() {
                          <FormField control={form.control} name="course_id" render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Course</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value} disabled={loadingCourses}>
-                                    <FormControl>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select a course..." />
-                                        </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                        {courses.map(course => (
-                                            <SelectItem key={course.id} value={course.id}>
-                                                {course.name} ({course.code})
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                 {!loadingCourses && courses.length === 0 ? (
+                                    <div className="flex flex-col items-start gap-2 rounded-lg border p-4">
+                                        <p className="text-sm text-muted-foreground">No courses found. Please create one first.</p>
+                                        {user && <CreateCourseDialog lecturerId={user.id} onCourseCreated={handleCourseCreated} />}
+                                    </div>
+                                ) : (
+                                     <Select onValueChange={field.onChange} value={field.value} defaultValue={field.value} disabled={loadingCourses}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder={loadingCourses ? "Loading courses..." : "Select a course..."} />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {courses.map(course => (
+                                                <SelectItem key={course.id} value={course.id}>
+                                                    {course.name} ({course.code})
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                )}
                                 <FormMessage />
                             </FormItem>
                         )} />
@@ -153,6 +248,12 @@ export default function CreateAssignmentPage() {
                             </FormItem>
                         )} />
                     </div>
+                     { !loadingCourses && courses.length > 0 && user && (
+                       <div className="flex justify-end -mt-4">
+                            <CreateCourseDialog lecturerId={user.id} onCourseCreated={handleCourseCreated} />
+                       </div>
+                    )}
+
 
                     <FormField control={form.control} name="description" render={({ field }) => (
                         <FormItem>
