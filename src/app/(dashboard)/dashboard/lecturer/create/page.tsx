@@ -13,63 +13,85 @@ import { ArrowLeft, FilePlus, Loader2, Paperclip, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { addAssignment } from '@/lib/data';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useAuth } from '@/hooks/use-auth.tsx';
+import { supabase } from '@/lib/supabase';
+import type { Course } from '@/lib/types';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const assignmentSchema = z.object({
   title: z.string().min(5, 'Title must be at least 5 characters long.'),
-  course: z.string().min(3, 'Course name is required.'),
-  dueDate: z.string().refine((val) => new Date(val) > new Date(), {
+  course_id: z.string().uuid("Please select a course."),
+  due_date: z.string().refine((val) => new Date(val) > new Date(), {
     message: "Due date must be in the future.",
   }),
   description: z.string().min(20, 'Description must be at least 20 characters long.'),
-  attachment: z.instanceof(File).optional(),
 });
 
 type AssignmentFormValues = z.infer<typeof assignmentSchema>;
 
 export default function CreateAssignmentPage() {
+    const { user } = useAuth();
     const { toast } = useToast();
     const router = useRouter();
-    const [attachment, setAttachment] = useState<File | null>(null);
+    const [courses, setCourses] = useState<Course[]>([]);
+    const [loadingCourses, setLoadingCourses] = useState(true);
 
     const form = useForm<AssignmentFormValues>({
         resolver: zodResolver(assignmentSchema),
         defaultValues: {
             title: '',
-            course: 'Computer Science 101',
-            dueDate: '',
+            course_id: '',
+            due_date: '',
             description: ''
         },
     });
 
-    const { formState: { isSubmitting }, setValue } = form;
+    useEffect(() => {
+        async function fetchCourses() {
+            if (!user) return;
+            setLoadingCourses(true);
+            const { data, error } = await supabase
+                .from('courses')
+                .select('*')
+                .eq('lecturer_id', user.id);
+            
+            if (error) {
+                toast({ variant: 'destructive', title: 'Error fetching courses', description: error.message });
+            } else {
+                setCourses(data);
+            }
+            setLoadingCourses(false);
+        }
+
+        fetchCourses();
+    }, [user, toast]);
+
+
+    const { formState: { isSubmitting } } = form;
 
     async function onSubmit(data: AssignmentFormValues) {
-        await new Promise(resolve => setTimeout(resolve, 1500));
-        
-        const newAssignment = {
-          id: `AS-${Date.now()}`,
-          ...data,
-          status: 'Not Submitted' as const,
-        };
-
-        addAssignment(newAssignment);
-
-        toast({
-            title: "Assignment Created",
-            description: `The assignment "${data.title}" has been successfully created.`,
-        });
-        
-        router.push('/dashboard/lecturer');
-    }
-
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            setAttachment(file);
-            setValue('attachment', file, { shouldValidate: true });
+        if (!user) {
+            toast({ variant: 'destructive', title: 'Authentication Error', description: 'You must be logged in to create an assignment.' });
+            return;
         }
-    };
+        
+        const { error } = await addAssignment({ ...data, lecturer_id: user.id });
+
+        if (error) {
+            toast({
+                variant: 'destructive',
+                title: "Error Creating Assignment",
+                description: error.message,
+            });
+        } else {
+            toast({
+                title: "Assignment Created",
+                description: `The assignment "${data.title}" has been successfully created.`,
+            });
+            router.push('/dashboard/lecturer');
+        }
+    }
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -103,17 +125,30 @@ export default function CreateAssignmentPage() {
                     )} />
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                         <FormField control={form.control} name="course" render={({ field }) => (
+                         <FormField control={form.control} name="course_id" render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Course</FormLabel>
-                                <FormControl><Input placeholder="e.g. Computer Science 101" {...field} /></FormControl>
+                                <Select onValueChange={field.onChange} defaultValue={field.value} disabled={loadingCourses}>
+                                    <FormControl>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select a course..." />
+                                        </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                        {courses.map(course => (
+                                            <SelectItem key={course.id} value={course.id}>
+                                                {course.name} ({course.code})
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
                                 <FormMessage />
                             </FormItem>
                         )} />
-                        <FormField control={form.control} name="dueDate" render={({ field }) => (
+                        <FormField control={form.control} name="due_date" render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Due Date</FormLabel>
-                                <FormControl><Input type="date" {...field} /></FormControl>
+                                <FormControl><Input type="datetime-local" {...field} /></FormControl>
                                 <FormMessage />
                             </FormItem>
                         )} />
@@ -123,31 +158,6 @@ export default function CreateAssignmentPage() {
                         <FormItem>
                             <FormLabel>Description</FormLabel>
                             <FormControl><Textarea placeholder="Provide a detailed description of the assignment..." rows={5} {...field} /></FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    )} />
-
-                    <FormField control={form.control} name="attachment" render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Attachment (Optional)</FormLabel>
-                             <FormControl>
-                                <div className="relative">
-                                     <Button type="button" variant="outline" onClick={() => document.getElementById('attachment-file')?.click()}>
-                                        <Paperclip className="mr-2 h-4 w-4" />
-                                        {attachment ? 'Change file' : 'Attach a file'}
-                                     </Button>
-                                    <Input id="attachment-file" type="file" className="hidden" onChange={handleFileChange} />
-                                </div>
-                            </FormControl>
-                             {attachment && (
-                                <div className="mt-2 flex items-center justify-between text-sm p-2 bg-muted rounded-md">
-                                    <span>{attachment.name}</span>
-                                    <Button type="button" variant="ghost" size="icon" className="h-6 w-6" onClick={() => { setAttachment(null); setValue('attachment', undefined); }}>
-                                        <X className="h-4 w-4"/>
-                                    </Button>
-                                </div>
-                            )}
-                            <FormDescription>You can attach a PDF, DOC, or other instructional files.</FormDescription>
                             <FormMessage />
                         </FormItem>
                     )} />
@@ -164,3 +174,5 @@ export default function CreateAssignmentPage() {
     </div>
   );
 }
+
+    

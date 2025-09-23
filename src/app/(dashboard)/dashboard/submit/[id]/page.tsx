@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
-import { getAssignmentById, updateAssignmentStatus } from '@/lib/data';
+import React, { useState, useMemo, useEffect } from 'react';
+import { getAssignmentById, addSubmission } from '@/lib/data';
 import { notFound, useRouter } from 'next/navigation';
 import { PlagiarismChecker } from '@/components/plagiarism-checker';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,6 +12,8 @@ import { Progress } from '@/components/ui/progress';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import Link from 'next/link';
 import { useAuth } from '@/hooks/use-auth.tsx';
+import type { Assignment } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 const ALLOWED_FILE_TYPES = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
@@ -22,15 +24,38 @@ type Props = {
 
 export default function SubmitAssignmentPage({ params }: Props) {
   const { user } = useAuth();
-  const assignment = useMemo(() => getAssignmentById(params.id), [params.id]);
+  const router = useRouter();
+  const { toast } = useToast();
+
+  const [assignment, setAssignment] = useState<Assignment | null>(null);
+  const [loading, setLoading] = useState(true);
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
-  const { toast } = useToast();
-  const router = useRouter();
 
-  if (!assignment || !['Not Submitted', 'Overdue'].includes(assignment.status)) {
-    notFound();
+  useEffect(() => {
+    async function loadAssignment() {
+        setLoading(true);
+        const assignmentData = await getAssignmentById(params.id);
+        if (assignmentData) {
+            setAssignment(assignmentData);
+        } else {
+            notFound();
+        }
+        setLoading(false);
+    }
+    loadAssignment();
+  }, [params.id]);
+
+
+  if (loading || !assignment) {
+    return (
+        <div className="container mx-auto px-4 py-8 space-y-8">
+             <Skeleton className="h-9 w-48 mb-4" />
+             <Skeleton className="h-8 w-1/2" />
+             <Skeleton className="h-5 w-1/4" />
+        </div>
+    );
   }
 
   const handleFileChange = (files: FileList | null) => {
@@ -90,28 +115,29 @@ export default function SubmitAssignmentPage({ params }: Props) {
       });
     }, 300);
 
-    await new Promise(resolve => setTimeout(resolve, 3000));
+    const { error } = await addSubmission({
+        assignment_id: assignment.id,
+        student_id: user.id,
+    }, file);
 
     clearInterval(progressInterval);
     setUploadProgress(100);
     
-    // In a real app, you would upload the file and then update the status
-    const success = updateAssignmentStatus(assignment.id, 'Submitted');
-    
     setTimeout(() => {
         setIsUploading(false);
-        if (success) {
+        if (error) {
+             toast({
+                variant: 'destructive',
+                title: 'Submission Failed',
+                description: error.message,
+            });
+        } else {
             toast({
                 title: 'Submission Successful',
                 description: `Your assignment "${assignment.title}" has been submitted.`,
             });
             router.push('/dashboard');
-        } else {
-             toast({
-                variant: 'destructive',
-                title: 'Submission Failed',
-                description: 'Could not update assignment status. Please try again.',
-            });
+            router.refresh();
         }
     }, 500);
   };
@@ -127,7 +153,7 @@ export default function SubmitAssignmentPage({ params }: Props) {
               </Link>
             </Button>
             <h1 className="text-3xl font-bold font-headline tracking-tight">{assignment.title}</h1>
-            <p className="text-muted-foreground">{assignment.course}</p>
+            <p className="text-muted-foreground">{(assignment.course as {name: string}).name}</p>
         </div>
       </div>
 
@@ -208,7 +234,7 @@ export default function SubmitAssignmentPage({ params }: Props) {
                     <CardTitle className="text-lg font-headline">Assignment Details</CardTitle>
                 </CardHeader>
                 <CardContent className="text-sm space-y-2">
-                    <p><strong>Due Date:</strong> {new Date(assignment.dueDate).toLocaleDateString()}</p>
+                    <p><strong>Due Date:</strong> {new Date(assignment.due_date).toLocaleDateString()}</p>
                     <p className="text-muted-foreground pt-2">{assignment.description}</p>
                 </CardContent>
             </Card>
@@ -217,3 +243,5 @@ export default function SubmitAssignmentPage({ params }: Props) {
     </div>
   );
 }
+
+    

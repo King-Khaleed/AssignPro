@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { getAssignments, courseData, submissions, Assignment } from '@/lib/data';
+import { getAssignmentsByLecturer, getSubmissionsForLecturerAssignments } from '@/lib/data';
+import type { Assignment, Submission } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -10,31 +11,44 @@ import { FilePlus, Users, BarChart2, Eye, Edit, Download, Search } from 'lucide-
 import { useMemo, useState, useEffect } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
+import { useAuth } from '@/hooks/use-auth.tsx';
 
 export default function LecturerDashboard() {
+  const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [allAssignments, setAllAssignments] = useState<Assignment[]>([]);
+  const [allSubmissions, setAllSubmissions] = useState<Submission[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
-    setAllAssignments(getAssignments());
-    const timer = setTimeout(() => setLoading(false), 1000);
-    return () => clearTimeout(timer);
-  }, []);
+    async function loadData() {
+      if (!user) return;
+      setLoading(true);
+      const [assignments, submissions] = await Promise.all([
+        getAssignmentsByLecturer(user.id),
+        getSubmissionsForLecturerAssignments(user.id)
+      ]);
+      setAllAssignments(assignments);
+      setAllSubmissions(submissions);
+      setLoading(false);
+    }
+    loadData();
+  }, [user]);
   
   const filteredAssignments = useMemo(() => {
     return allAssignments.filter(assignment =>
       assignment.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      assignment.course.toLowerCase().includes(searchTerm.toLowerCase())
+      (assignment.course && typeof assignment.course === 'object' && 'name' in assignment.course &&
+         (assignment.course as { name: string }).name.toLowerCase().includes(searchTerm.toLowerCase()))
     );
   }, [allAssignments, searchTerm]);
 
   const getSubmissionsCount = (assignmentId: string) => {
-    return submissions.filter(s => s.assignmentId === assignmentId).length;
+    return allSubmissions.filter(s => s.assignment_id === assignmentId).length;
   }
 
   const getGradedCount = (assignmentId: string) => {
-     return submissions.filter(s => s.assignmentId === assignmentId && s.status === 'Graded').length;
+     return allSubmissions.filter(s => s.assignment_id === assignmentId && s.status === 'graded').length;
   }
   
   const SkeletonRow = () => (
@@ -84,9 +98,9 @@ export default function LecturerDashboard() {
               </div>
             ) : (
               <>
-                <div className="flex justify-between"><span>Total Students:</span> <span className="font-semibold">{courseData.students}</span></div>
-                <div className="flex justify-between"><span>Avg. Grade:</span> <span className="font-semibold">{courseData.averageGrade}</span></div>
-                <div className="flex justify-between"><span>Submission Rate:</span> <span className="font-semibold">{(courseData.submissionRate * 100).toFixed(0)}%</span></div>
+                <div className="flex justify-between"><span>Total Assignments:</span> <span className="font-semibold">{allAssignments.length}</span></div>
+                <div className="flex justify-between"><span>Total Submissions:</span> <span className="font-semibold">{allSubmissions.length}</span></div>
+                <div className="flex justify-between"><span>Pending Grading:</span> <span className="font-semibold">{allSubmissions.filter(s => s.status !== 'graded').length}</span></div>
               </>
             )}
           </CardContent>
@@ -125,7 +139,7 @@ export default function LecturerDashboard() {
           <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
             <div>
               <CardTitle className="font-headline">Assignment Management</CardTitle>
-              <CardDescription>An overview of all assignments for {courseData.name}.</CardDescription>
+              <CardDescription>An overview of all your created assignments.</CardDescription>
             </div>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -160,7 +174,7 @@ export default function LecturerDashboard() {
                 filteredAssignments.map((assignment) => (
                   <TableRow key={assignment.id}>
                     <TableCell className="font-medium">{assignment.title}</TableCell>
-                    <TableCell>{new Date(assignment.dueDate).toLocaleDateString()}</TableCell>
+                    <TableCell>{new Date(assignment.due_date).toLocaleDateString()}</TableCell>
                     <TableCell className="text-center">{getSubmissionsCount(assignment.id)}</TableCell>
                     <TableCell className="text-center">{getGradedCount(assignment.id)}</TableCell>
                     <TableCell className="text-right">
@@ -204,3 +218,5 @@ export default function LecturerDashboard() {
     </div>
   );
 }
+
+    

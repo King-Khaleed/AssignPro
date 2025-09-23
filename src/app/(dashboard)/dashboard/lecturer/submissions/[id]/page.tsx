@@ -1,6 +1,7 @@
 'use client';
 
-import { getAssignmentById, submissions as allSubmissions } from '@/lib/data';
+import { getAssignmentById, getSubmissionsForAssignment } from '@/lib/data';
+import type { Assignment, Submission, Profile } from '@/lib/types';
 import { notFound } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -16,25 +17,73 @@ type Props = {
   params: { id: string };
 };
 
-const statusStyles = {
-  'Graded': 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
-  'Awaiting Grading': 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
+const statusStyles: { [key: string]: string } = {
+  'graded': 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
+  'submitted': 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
 };
+
 
 export default function SubmissionsPage({ params }: Props) {
   const [loading, setLoading] = useState(true);
-  const assignment = useMemo(() => getAssignmentById(params.id), [params.id]);
+  const [assignment, setAssignment] = useState<Assignment | null>(null);
+  const [assignmentSubmissions, setAssignmentSubmissions] = useState<Submission[]>([]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setLoading(false), 500); // Simulate loading
-    return () => clearTimeout(timer);
-  }, []);
+    async function loadData() {
+      setLoading(true);
+      const [assignmentData, submissionsData] = await Promise.all([
+        getAssignmentById(params.id),
+        getSubmissionsForAssignment(params.id)
+      ]);
+      setAssignment(assignmentData);
+      setAssignmentSubmissions(submissionsData);
+      setLoading(false);
+    }
+    loadData();
+  }, [params.id]);
   
+  if (loading) {
+     return (
+      <div className="container mx-auto px-4 py-8">
+        <Skeleton className="h-9 w-48 mb-6" />
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+          <div>
+            <Skeleton className="h-8 w-64 mb-2" />
+            <Skeleton className="h-5 w-48" />
+          </div>
+          <Skeleton className="h-9 w-32" />
+        </div>
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-6 w-56 mb-2" />
+            <Skeleton className="h-4 w-40" />
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Student Name</TableHead>
+                  <TableHead>Student ID</TableHead>
+                  <TableHead>Submission Date</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Grade</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <SkeletonRow />
+                <SkeletonRow />
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   if (!assignment) {
     notFound();
   }
-
-  const assignmentSubmissions = allSubmissions.filter((s) => s.assignmentId === params.id);
   
   const SkeletonRow = () => (
     <TableRow>
@@ -61,7 +110,7 @@ export default function SubmissionsPage({ params }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
         <div>
           <h1 className="text-3xl font-bold font-headline tracking-tight">{assignment.title}</h1>
-          <p className="text-muted-foreground">Submissions for {assignment.course}</p>
+          <p className="text-muted-foreground">Submissions for {(assignment.course as {name: string}).name}</p>
         </div>
         <Button disabled={assignmentSubmissions.length === 0}>
           <Download className="mr-2 h-4 w-4" />
@@ -81,7 +130,6 @@ export default function SubmissionsPage({ params }: Props) {
             <TableHeader>
               <TableRow>
                 <TableHead>Student Name</TableHead>
-                <TableHead>Student ID</TableHead>
                 <TableHead>Submission Date</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Grade</TableHead>
@@ -89,17 +137,11 @@ export default function SubmissionsPage({ params }: Props) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {loading ? (
-                <>
-                  <SkeletonRow />
-                  <SkeletonRow />
-                </>
-              ) : assignmentSubmissions.length > 0 ? (
+              {assignmentSubmissions.length > 0 ? (
                 assignmentSubmissions.map((submission) => (
                   <TableRow key={submission.id}>
-                    <TableCell className="font-medium">{submission.studentName}</TableCell>
-                    <TableCell>{submission.studentId}</TableCell>
-                    <TableCell>{new Date(submission.submissionDate).toLocaleDateString()}</TableCell>
+                    <TableCell className="font-medium">{(submission.student as Profile).full_name}</TableCell>
+                    <TableCell>{new Date(submission.submitted_at).toLocaleDateString()}</TableCell>
                     <TableCell>
                       <Badge variant="outline" className={cn("text-xs", statusStyles[submission.status])}>
                         {submission.status}
@@ -108,8 +150,8 @@ export default function SubmissionsPage({ params }: Props) {
                     <TableCell>{submission.grade || 'N/A'}</TableCell>
                     <TableCell className="text-right">
                       <Button variant="outline" size="sm">
-                        {submission.status === 'Graded' ? <Edit className="mr-2 h-4 w-4" /> : <Check className="mr-2 h-4 w-4" />}
-                        {submission.status === 'Graded' ? 'Edit Grade' : 'Grade'}
+                        {submission.status === 'graded' ? <Edit className="mr-2 h-4 w-4" /> : <Check className="mr-2 h-4 w-4" />}
+                        {submission.status === 'graded' ? 'Edit Grade' : 'Grade'}
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -132,3 +174,5 @@ export default function SubmissionsPage({ params }: Props) {
     </div>
   );
 }
+
+    

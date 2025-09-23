@@ -58,10 +58,15 @@ export default function DashboardPage() {
   const [statusFilter, setStatusFilter] = useState('All');
 
   useEffect(() => {
-    setAssignments(getAssignments());
-    const timer = setTimeout(() => setLoading(false), 1000); // Simulate data fetching
-    return () => clearTimeout(timer);
-  }, []);
+    async function loadAssignments() {
+      if (!user) return;
+      setLoading(true);
+      const data = await getAssignments();
+      setAssignments(data);
+      setLoading(false);
+    }
+    loadAssignments();
+  }, [user]);
   
   const filteredAssignments = useMemo(() => {
     return assignments
@@ -72,7 +77,8 @@ export default function DashboardPage() {
       })
       .filter(assignment => 
         assignment.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        assignment.course.toLowerCase().includes(searchTerm.toLowerCase())
+        (assignment.course && typeof assignment.course === 'object' && 'name' in assignment.course &&
+         (assignment.course as { name: string }).name.toLowerCase().includes(searchTerm.toLowerCase()))
       );
   }, [assignments, searchTerm, statusFilter]);
 
@@ -81,7 +87,7 @@ export default function DashboardPage() {
         <div className="container mx-auto px-4 py-8">
             <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
                 <div>
-                  <h1 className="text-3xl font-bold font-headline tracking-tight">Welcome back, {user?.name || 'Student'}!</h1>
+                  <h1 className="text-3xl font-bold font-headline tracking-tight">Welcome back, {user?.full_name || 'Student'}!</h1>
                   <p className="text-muted-foreground">Here is a list of your current and past assignments.</p>
                 </div>
             </div>
@@ -110,7 +116,7 @@ export default function DashboardPage() {
     <div className="container mx-auto px-4 py-8">
        <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-3xl font-bold font-headline tracking-tight">Welcome back, {user?.name || 'Student'}!</h1>
+          <h1 className="text-3xl font-bold font-headline tracking-tight">Welcome back, {user?.full_name || 'Student'}!</h1>
           <p className="text-muted-foreground">Here is a list of your current and past assignments.</p>
         </div>
         <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
@@ -150,14 +156,14 @@ export default function DashboardPage() {
                       <span>{assignment.status}</span>
                   </Badge>
                 </div>
-                <CardDescription>{assignment.course}</CardDescription>
+                <CardDescription>{(assignment.course && typeof assignment.course === 'object' && 'name' in assignment.course) ? (assignment.course as { name: string }).name : 'N/A'}</CardDescription>
               </CardHeader>
               <CardContent className="flex-grow">
                 <p className="text-sm text-muted-foreground line-clamp-3">{assignment.description}</p>
               </CardContent>
               <CardFooter className="flex justify-between items-center">
                 <div className="text-sm text-muted-foreground">
-                  <strong>Due:</strong> {new Date(assignment.dueDate).toLocaleDateString()}
+                  <strong>Due:</strong> {new Date(assignment.due_date).toLocaleDateString()}
                 </div>
                 <div>
                   {assignment.status === 'Graded' && (
@@ -192,3 +198,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
