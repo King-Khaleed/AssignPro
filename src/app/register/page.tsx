@@ -186,7 +186,7 @@ export default function RegisterPage() {
                                     <FormLabel>Department</FormLabel>
                                     <FormControl><Input placeholder="e.g. Computer Science" {...field} /></FormControl>
                                     <FormMessage />
-                                </Item>
+                                </FormItem>
                             )} />
                             <Button type="submit" className="w-full mt-2" disabled={lecturerForm.formState.isSubmitting}>
                                 {lecturerForm.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
