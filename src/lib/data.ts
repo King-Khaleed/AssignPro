@@ -171,7 +171,6 @@ export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitt
         .upload(filePath, file, { upsert: true });
 
     if (uploadError) {
-        console.error('Error uploading file:', uploadError);
         return { data: null, error: uploadError };
     }
 
@@ -182,7 +181,6 @@ export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitt
 
     if (!publicUrl) {
         const urlError = new Error('Could not get public URL for the uploaded file.');
-        console.error(urlError);
         return { data: null, error: urlError };
     }
 

@@ -27,7 +27,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             .single();
         
         if (error) {
-            console.error("Error fetching profile:", error.message);
             return null;
         }
         return profile;
@@ -86,5 +85,3 @@ export function useAuth() {
     }
     return context;
 }
-
-    
