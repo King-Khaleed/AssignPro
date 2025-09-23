@@ -126,17 +126,30 @@ export const addAssignment = async (assignment: Omit<Assignment, 'id' | 'created
 // --- Submission Functions ---
 
 export const getSubmissionsForLecturerAssignments = async (lecturerId: string): Promise<Submission[]> => {
-    // This seems overly complex. Let's simplify. If we have the assignments, we can get submissions.
-    // The lecturer dashboard already fetches all assignments.
+    const { data: assignments, error: assignmentsError } = await supabase
+        .from('assignments')
+        .select('id')
+        .eq('lecturer_id', lecturerId);
+
+    if (assignmentsError) {
+        console.error("Error fetching lecturer's assignments for submissions:", assignmentsError);
+        return [];
+    }
+
+    const assignmentIds = assignments.map(a => a.id);
+
+    if (assignmentIds.length === 0) {
+        return [];
+    }
+
     const { data, error } = await supabase
         .from('submissions')
         .select(`
             *,
-            assignment:assignments!inner(lecturer_id),
-            student:profiles!inner(*)
+            student:profiles(*)
         `)
-        .eq('assignment.lecturer_id', lecturerId);
-    
+        .in('assignment_id', assignmentIds);
+
     if (error) {
         console.error("Error fetching submissions for lecturer:", error);
         return [];
