@@ -1,18 +1,21 @@
-import { assignments } from '@/lib/data';
+'use client';
+
+import { getAssignmentById } from '@/lib/data';
 import { notFound } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, MessageSquare } from 'lucide-react';
 import Link from 'next/link';
+import { useMemo } from 'react';
 
 type Props = {
   params: { id: string };
 };
 
 export default function FeedbackPage({ params }: Props) {
-  const assignment = assignments.find((a) => a.id === params.id && a.status === 'Graded');
+  const assignment = useMemo(() => getAssignmentById(params.id), [params.id]);
 
-  if (!assignment) {
+  if (!assignment || assignment.status !== 'Graded') {
     // Or show a message that feedback is not available yet
     notFound();
   }

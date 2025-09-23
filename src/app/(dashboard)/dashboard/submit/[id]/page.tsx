@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { assignments } from '@/lib/data';
+import React, { useState, useMemo } from 'react';
+import { getAssignmentById, updateAssignmentStatus } from '@/lib/data';
 import { notFound, useRouter } from 'next/navigation';
 import { PlagiarismChecker } from '@/components/plagiarism-checker';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,36 +11,48 @@ import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import Link from 'next/link';
+import { useAuth } from '@/hooks/use-auth.tsx';
+
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const ALLOWED_FILE_TYPES = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
 
 type Props = {
   params: { id: string };
 };
 
 export default function SubmitAssignmentPage({ params }: Props) {
-  const assignment = assignments.find((a) => a.id === params.id && (a.status === 'Not Submitted' || a.status === 'Overdue'));
+  const { user } = useAuth();
+  const assignment = useMemo(() => getAssignmentById(params.id), [params.id]);
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const { toast } = useToast();
   const router = useRouter();
 
-  if (!assignment) {
+  if (!assignment || !['Not Submitted', 'Overdue'].includes(assignment.status)) {
     notFound();
   }
 
   const handleFileChange = (files: FileList | null) => {
     if (files && files.length > 0) {
       const selectedFile = files[0];
-      const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
-      if (allowedTypes.includes(selectedFile.type)) {
-        setFile(selectedFile);
-      } else {
+      if (!ALLOWED_FILE_TYPES.includes(selectedFile.type)) {
         toast({
           variant: 'destructive',
           title: 'Invalid File Type',
           description: 'Please upload a PDF, DOC, or DOCX file.',
         });
+        return;
       }
+      if (selectedFile.size > MAX_FILE_SIZE) {
+        toast({
+          variant: 'destructive',
+          title: 'File Too Large',
+          description: `File size cannot exceed ${MAX_FILE_SIZE / 1024 / 1024}MB.`,
+        });
+        return;
+      }
+      setFile(selectedFile);
     }
   };
 
@@ -56,43 +68,53 @@ export default function SubmitAssignmentPage({ params }: Props) {
   };
   
   const handleSubmit = async () => {
-    if (!file) {
+    if (!file || !user) {
       toast({
         variant: 'destructive',
-        title: 'No file selected',
-        description: 'Please select a file to submit.',
+        title: 'Submission Error',
+        description: 'No file selected or user not found.',
       });
       return;
     }
 
     setIsUploading(true);
-    // Simulate upload progress
+    setUploadProgress(0);
+
     const progressInterval = setInterval(() => {
       setUploadProgress((prev) => {
         if (prev >= 95) {
           clearInterval(progressInterval);
           return prev;
         }
-        return prev + 5;
+        return prev + 10 + Math.random() * 10;
       });
-    }, 200);
+    }, 300);
 
-    // Simulate network request
-    await new Promise(resolve => setTimeout(resolve, 4000));
+    await new Promise(resolve => setTimeout(resolve, 3000));
 
     clearInterval(progressInterval);
     setUploadProgress(100);
     
+    // In a real app, you would upload the file and then update the status
+    const success = updateAssignmentStatus(assignment.id, 'Submitted');
+    
     setTimeout(() => {
         setIsUploading(false);
-        toast({
-            title: 'Submission Successful',
-            description: `Your assignment "${assignment.title}" has been submitted.`,
-        });
-        router.push('/dashboard');
+        if (success) {
+            toast({
+                title: 'Submission Successful',
+                description: `Your assignment "${assignment.title}" has been submitted.`,
+            });
+            router.push('/dashboard');
+        } else {
+             toast({
+                variant: 'destructive',
+                title: 'Submission Failed',
+                description: 'Could not update assignment status. Please try again.',
+            });
+        }
     }, 500);
   };
-
 
   return (
     <div className="container mx-auto px-4 py-8 space-y-8">
@@ -121,7 +143,7 @@ export default function SubmitAssignmentPage({ params }: Props) {
                         <span className="font-headline">Submit Your File</span>
                     </CardTitle>
                     <CardDescription>
-                        Upload your final document. Accepted formats: PDF, DOC, DOCX.
+                        Upload your final document. Max 5MB. Accepted formats: PDF, DOC, DOCX.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -147,14 +169,14 @@ export default function SubmitAssignmentPage({ params }: Props) {
                                 <Button type="button" variant="outline" size="sm" onClick={() => document.getElementById('assignment-file')?.click()}>
                                     Browse File
                                 </Button>
-                                <input id="assignment-file" type="file" className="hidden" onChange={(e) => handleFileChange(e.target.files)} accept=".pdf,.doc,.docx" />
+                                <input id="assignment-file" type="file" className="hidden" onChange={(e) => handleFileChange(e.target.files)} accept={ALLOWED_FILE_TYPES.join(',')} />
                             </div>
                         )}
                     </div>
                     {isUploading && (
                         <div className="space-y-2">
                             <Progress value={uploadProgress} className="w-full" />
-                            <p className="text-sm text-center text-muted-foreground">Uploading...</p>
+                            <p className="text-sm text-center text-muted-foreground">Uploading... {Math.round(uploadProgress)}%</p>
                         </div>
                     )}
                     
@@ -178,7 +200,6 @@ export default function SubmitAssignmentPage({ params }: Props) {
                         </AlertDialogFooter>
                       </AlertDialogContent>
                     </AlertDialog>
-
                 </CardContent>
             </Card>
 

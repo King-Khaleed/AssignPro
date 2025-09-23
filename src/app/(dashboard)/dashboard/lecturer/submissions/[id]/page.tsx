@@ -1,4 +1,6 @@
-import { assignments, submissions } from '@/lib/data';
+'use client';
+
+import { getAssignmentById, submissions } from '@/lib/data';
 import { notFound } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -7,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { ArrowLeft, Check, Download, Edit } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useMemo } from 'react';
 
 
 type Props = {
@@ -19,7 +22,7 @@ const statusStyles = {
 };
 
 export default function SubmissionsPage({ params }: Props) {
-  const assignment = assignments.find((a) => a.id === params.id);
+  const assignment = useMemo(() => getAssignmentById(params.id), [params.id]);
   
   if (!assignment) {
     notFound();

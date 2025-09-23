@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { assignments } from '@/lib/data';
+import { getAssignments } from '@/lib/data';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { Clock, CheckCircle, AlertTriangle, FileText } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth.tsx';
+import { useMemo } from 'react';
 
 const statusStyles = {
   'Graded': 'bg-green-100 text-green-800 border-green-300 dark:bg-green-900/50 dark:text-green-300 dark:border-green-700',
@@ -25,6 +26,7 @@ const statusIcons = {
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  const assignments = useMemo(() => getAssignments(), []);
   
   return (
     <div className="container mx-auto px-4 py-8">

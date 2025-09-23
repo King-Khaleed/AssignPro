@@ -1,6 +1,22 @@
 import type { Assignment, Submission } from './types';
 
-export const assignments: Assignment[] = [
+// Helper to get data from localStorage
+const getFromStorage = <T>(key: string, defaultValue: T): T => {
+  if (typeof window === 'undefined') {
+    return defaultValue;
+  }
+  const item = window.localStorage.getItem(key);
+  return item ? JSON.parse(item) : defaultValue;
+};
+
+// Helper to set data to localStorage
+const setInStorage = <T>(key: string, value: T) => {
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  }
+};
+
+const initialAssignments: Assignment[] = [
   {
     id: 'CS101-01',
     title: 'Introduction to Algorithms',
@@ -35,7 +51,7 @@ export const assignments: Assignment[] = [
     status: 'Overdue',
     description: 'Model a real-world system using differential equations. Your submission must include a full report and simulation code.'
   },
-    {
+  {
     id: 'HIS210-01',
     title: 'The Roman Empire Research Paper',
     course: 'History 210',
@@ -53,6 +69,34 @@ export const assignments: Assignment[] = [
   },
 ];
 
+export const getAssignments = (): Assignment[] => {
+    return getFromStorage('assignments', initialAssignments);
+};
+
+export const getAssignmentById = (id: string): Assignment | undefined => {
+    const assignments = getAssignments();
+    return assignments.find(a => a.id === id);
+};
+
+export const addAssignment = (assignment: Omit<Assignment, 'grade' | 'feedback'>) => {
+    const assignments = getAssignments();
+    const newAssignment: Assignment = {
+      ...assignment,
+      status: 'Not Submitted',
+    }
+    setInStorage('assignments', [newAssignment, ...assignments]);
+};
+
+export const updateAssignmentStatus = (id: string, status: Assignment['status']): boolean => {
+    const assignments = getAssignments();
+    const index = assignments.findIndex(a => a.id === id);
+    if (index !== -1) {
+        assignments[index].status = status;
+        setInStorage('assignments', assignments);
+        return true;
+    }
+    return false;
+};
 
 export const submissions: Submission[] = [
     {

@@ -1,13 +1,17 @@
+'use client';
+
 import Link from 'next/link';
-import { assignments, courseData } from '@/lib/data';
+import { getAssignments, courseData } from '@/lib/data';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { FilePlus, Users, BarChart2, Eye, Edit, Download } from 'lucide-react';
 import { submissions } from '@/lib/data';
+import { useMemo } from 'react';
 
 export default function LecturerDashboard() {
+  const assignments = useMemo(() => getAssignments(), []);
 
   const getSubmissionsCount = (assignmentId: string) => {
     return submissions.filter(s => s.assignmentId === assignmentId).length;

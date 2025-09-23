@@ -8,24 +8,30 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { ArrowLeft, FilePlus } from 'lucide-react';
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { ArrowLeft, FilePlus, Loader2, Paperclip, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-
+import { addAssignment } from '@/lib/data';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 
 const assignmentSchema = z.object({
-  title: z.string().min(1, 'Title is required'),
-  course: z.string().min(1, 'Course name is required'),
-  dueDate: z.string().refine((val) => !isNaN(Date.parse(val)), {
-    message: "Invalid date format",
+  title: z.string().min(5, 'Title must be at least 5 characters long.'),
+  course: z.string().min(3, 'Course name is required.'),
+  dueDate: z.string().refine((val) => new Date(val) > new Date(), {
+    message: "Due date must be in the future.",
   }),
-  description: z.string().min(1, 'Description is required'),
+  description: z.string().min(20, 'Description must be at least 20 characters long.'),
+  attachment: z.instanceof(File).optional(),
 });
 
 type AssignmentFormValues = z.infer<typeof assignmentSchema>;
 
 export default function CreateAssignmentPage() {
     const { toast } = useToast();
+    const router = useRouter();
+    const [attachment, setAttachment] = useState<File | null>(null);
+
     const form = useForm<AssignmentFormValues>({
         resolver: zodResolver(assignmentSchema),
         defaultValues: {
@@ -36,14 +42,34 @@ export default function CreateAssignmentPage() {
         },
     });
 
-    function onSubmit(data: AssignmentFormValues) {
-        console.log(data);
+    const { formState: { isSubmitting }, setValue } = form;
+
+    async function onSubmit(data: AssignmentFormValues) {
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        
+        const newAssignment = {
+          id: `AS-${Date.now()}`,
+          ...data,
+          status: 'Not Submitted' as const,
+        };
+
+        addAssignment(newAssignment);
+
         toast({
             title: "Assignment Created",
             description: `The assignment "${data.title}" has been successfully created.`,
         });
-        // Here you would typically handle the form submission, e.g., send to an API
+        
+        router.push('/dashboard/lecturer');
     }
+
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            setAttachment(file);
+            setValue('attachment', file, { shouldValidate: true });
+        }
+    };
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -100,8 +126,34 @@ export default function CreateAssignmentPage() {
                             <FormMessage />
                         </FormItem>
                     )} />
+
+                    <FormField control={form.control} name="attachment" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Attachment (Optional)</FormLabel>
+                             <FormControl>
+                                <div className="relative">
+                                     <Button type="button" variant="outline" onClick={() => document.getElementById('attachment-file')?.click()}>
+                                        <Paperclip className="mr-2 h-4 w-4" />
+                                        {attachment ? 'Change file' : 'Attach a file'}
+                                     </Button>
+                                    <Input id="attachment-file" type="file" className="hidden" onChange={handleFileChange} />
+                                </div>
+                            </FormControl>
+                             {attachment && (
+                                <div className="mt-2 flex items-center justify-between text-sm p-2 bg-muted rounded-md">
+                                    <span>{attachment.name}</span>
+                                    <Button type="button" variant="ghost" size="icon" className="h-6 w-6" onClick={() => { setAttachment(null); setValue('attachment', undefined); }}>
+                                        <X className="h-4 w-4"/>
+                                    </Button>
+                                </div>
+                            )}
+                            <FormDescription>You can attach a PDF, DOC, or other instructional files.</FormDescription>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
                     
-                    <Button type="submit" className="w-full md:w-auto">
+                    <Button type="submit" className="w-full md:w-auto" disabled={isSubmitting}>
+                        {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         Create Assignment
                     </Button>
                 </form>
