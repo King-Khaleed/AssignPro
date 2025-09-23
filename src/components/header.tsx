@@ -6,7 +6,6 @@ import {
   Home,
   LogOut,
   User,
-  Settings,
   PanelLeft,
 } from 'lucide-react';
 
@@ -33,8 +32,7 @@ export function Header() {
 
   const navItems = [
     { href: '/dashboard', icon: Home, label: 'Dashboard' },
-    { href: '/dashboard/profile', icon: User, label: 'Profile' },
-    { href: '/dashboard/settings', icon: Settings, label: 'Settings' },
+    { href: '/dashboard/profile', icon: User, label: 'Profile & Settings' },
   ];
 
   return (
@@ -48,7 +46,7 @@ export function Header() {
            <Link
             key={item.href}
             href={item.href}
-            className={cn("transition-colors hover:text-foreground", pathname === item.href ? "text-foreground" : "text-muted-foreground")}
+            className={cn("transition-colors hover:text-foreground", pathname.startsWith(item.href) ? "text-foreground" : "text-muted-foreground")}
           >
             {item.label}
           </Link>
@@ -71,7 +69,7 @@ export function Header() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={cn("flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary", pathname === item.href ? "bg-muted text-primary" : "text-muted-foreground")}
+                  className={cn("flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary", pathname.startsWith(item.href) ? "bg-muted text-primary" : "text-muted-foreground")}
                 >
                   <item.icon className="h-4 w-4" />
                   {item.label}
@@ -97,13 +95,7 @@ export function Header() {
             <DropdownMenuItem asChild>
               <Link href="/dashboard/profile">
                 <User className="mr-2 h-4 w-4" />
-                <span>Profile</span>
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href="#">
-                <Settings className="mr-2 h-4 w-4" />
-                <span>Settings</span>
+                <span>Profile & Settings</span>
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
