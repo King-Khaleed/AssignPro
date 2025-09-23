@@ -1,24 +1,33 @@
 'use client';
 
 import Link from 'next/link';
-import { getAssignments, courseData } from '@/lib/data';
+import { getAssignments, courseData, submissions, Assignment } from '@/lib/data';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { FilePlus, Users, BarChart2, Eye, Edit, Download } from 'lucide-react';
-import { submissions } from '@/lib/data';
+import { FilePlus, Users, BarChart2, Eye, Edit, Download, Search } from 'lucide-react';
 import { useMemo, useState, useEffect } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Input } from '@/components/ui/input';
 
 export default function LecturerDashboard() {
   const [loading, setLoading] = useState(true);
-  const assignments = useMemo(() => getAssignments(), []);
+  const [allAssignments, setAllAssignments] = useState<Assignment[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
-    const timer = setTimeout(() => setLoading(false), 1000); // Simulate data fetching
+    setAllAssignments(getAssignments());
+    const timer = setTimeout(() => setLoading(false), 1000);
     return () => clearTimeout(timer);
   }, []);
+  
+  const filteredAssignments = useMemo(() => {
+    return allAssignments.filter(assignment =>
+      assignment.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      assignment.course.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  }, [allAssignments, searchTerm]);
 
   const getSubmissionsCount = (assignmentId: string) => {
     return submissions.filter(s => s.assignmentId === assignmentId).length;
@@ -113,8 +122,21 @@ export default function LecturerDashboard() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="font-headline">Assignment Management</CardTitle>
-          <CardDescription>An overview of all assignments for {courseData.name}.</CardDescription>
+          <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+            <div>
+              <CardTitle className="font-headline">Assignment Management</CardTitle>
+              <CardDescription>An overview of all assignments for {courseData.name}.</CardDescription>
+            </div>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input 
+                placeholder="Search assignments..." 
+                className="pl-10 w-full sm:w-64"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           <Table>
@@ -134,8 +156,8 @@ export default function LecturerDashboard() {
                     <SkeletonRow />
                     <SkeletonRow />
                 </>
-              ) : assignments.length > 0 ? (
-                assignments.map((assignment) => (
+              ) : filteredAssignments.length > 0 ? (
+                filteredAssignments.map((assignment) => (
                   <TableRow key={assignment.id}>
                     <TableCell className="font-medium">{assignment.title}</TableCell>
                     <TableCell>{new Date(assignment.dueDate).toLocaleDateString()}</TableCell>
@@ -161,13 +183,17 @@ export default function LecturerDashboard() {
                 <TableRow>
                   <TableCell colSpan={5} className="h-24 text-center">
                     <p className="font-semibold mb-2">No assignments found.</p>
-                    <p className="text-muted-foreground mb-4">Get started by creating your first assignment.</p>
-                    <Button asChild>
-                      <Link href="/dashboard/lecturer/create">
-                        <FilePlus className="mr-2 h-4 w-4" />
-                        Create New Assignment
-                      </Link>
-                    </Button>
+                    <p className="text-muted-foreground mb-4">
+                      {searchTerm ? "Try adjusting your search." : "Get started by creating your first assignment."}
+                    </p>
+                    {!searchTerm && (
+                      <Button asChild>
+                        <Link href="/dashboard/lecturer/create">
+                          <FilePlus className="mr-2 h-4 w-4" />
+                          Create New Assignment
+                        </Link>
+                      </Button>
+                    )}
                   </TableCell>
                 </TableRow>
               )}

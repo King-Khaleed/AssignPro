@@ -3,7 +3,7 @@ export type Assignment = {
   title: string;
   course: string;
   dueDate: string;
-  status: 'Not Submitted' | 'Submitted' | 'Graded' | 'Overdue';
+  status: 'Not Submitted' | 'Submitted' | 'Graded' | 'Overdue' | 'Due Soon';
   description: string;
   grade?: string;
   feedback?: string;
