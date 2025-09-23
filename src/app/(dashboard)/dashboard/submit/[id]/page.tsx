@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { getAssignmentById, addSubmission } from '@/lib/data';
 import { notFound, useRouter } from 'next/navigation';
 import { PlagiarismChecker } from '@/components/plagiarism-checker';
@@ -23,6 +23,7 @@ type Props = {
 };
 
 export default function SubmitAssignmentPage({ params }: Props) {
+  const { id } = params;
   const { user } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
@@ -36,7 +37,7 @@ export default function SubmitAssignmentPage({ params }: Props) {
   useEffect(() => {
     async function loadAssignment() {
         setLoading(true);
-        const assignmentData = await getAssignmentById(params.id);
+        const assignmentData = await getAssignmentById(id);
         if (assignmentData) {
             setAssignment(assignmentData);
         } else {
@@ -45,7 +46,7 @@ export default function SubmitAssignmentPage({ params }: Props) {
         setLoading(false);
     }
     loadAssignment();
-  }, [params.id]);
+  }, [id]);
 
 
   if (loading || !assignment) {

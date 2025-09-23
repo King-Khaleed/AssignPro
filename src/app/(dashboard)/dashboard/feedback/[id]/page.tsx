@@ -13,7 +13,8 @@ type Props = {
 };
 
 export default function FeedbackPage({ params }: Props) {
-  const assignment = useMemo(() => getAssignmentById(params.id), [params.id]);
+  const { id } = params;
+  const assignment = useMemo(() => getAssignmentById(id), [id]);
 
   if (!assignment || assignment.status !== 'Graded') {
     // Or show a message that feedback is not available yet
