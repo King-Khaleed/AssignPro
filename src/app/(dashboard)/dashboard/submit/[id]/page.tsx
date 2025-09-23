@@ -6,17 +6,18 @@ import { notFound, useRouter } from 'next/navigation';
 import { PlagiarismChecker } from '@/components/plagiarism-checker';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { UploadCloud, File, X, Loader2 } from 'lucide-react';
+import { UploadCloud, File, X, Loader2, ArrowLeft } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import Link from 'next/link';
 
 type Props = {
   params: { id: string };
 };
 
 export default function SubmitAssignmentPage({ params }: Props) {
-  const assignment = assignments.find((a) => a.id === params.id);
+  const assignment = assignments.find((a) => a.id === params.id && (a.status === 'Not Submitted' || a.status === 'Overdue'));
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -95,9 +96,17 @@ export default function SubmitAssignmentPage({ params }: Props) {
 
   return (
     <div className="container mx-auto px-4 py-8 space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold font-headline tracking-tight">{assignment.title}</h1>
-        <p className="text-muted-foreground">{assignment.course}</p>
+      <div className="flex items-center justify-between">
+        <div>
+            <Button variant="outline" size="sm" asChild className="mb-4">
+              <Link href="/dashboard">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back to Dashboard
+              </Link>
+            </Button>
+            <h1 className="text-3xl font-bold font-headline tracking-tight">{assignment.title}</h1>
+            <p className="text-muted-foreground">{assignment.course}</p>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">

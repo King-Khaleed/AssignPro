@@ -2,7 +2,7 @@ import { assignments } from '@/lib/data';
 import { notFound } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, MessageSquare, Star } from 'lucide-react';
+import { ArrowLeft, MessageSquare } from 'lucide-react';
 import Link from 'next/link';
 
 type Props = {

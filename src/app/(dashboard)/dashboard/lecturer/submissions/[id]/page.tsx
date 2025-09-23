@@ -20,11 +20,12 @@ const statusStyles = {
 
 export default function SubmissionsPage({ params }: Props) {
   const assignment = assignments.find((a) => a.id === params.id);
-  const assignmentSubmissions = submissions.filter((s) => s.assignmentId === params.id);
-
+  
   if (!assignment) {
     notFound();
   }
+
+  const assignmentSubmissions = submissions.filter((s) => s.assignmentId === params.id);
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -32,7 +33,7 @@ export default function SubmissionsPage({ params }: Props) {
         <Button variant="outline" size="sm" asChild>
           <Link href="/dashboard/lecturer">
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Dashboard
+            Back to Lecturer Dashboard
           </Link>
         </Button>
       </div>
@@ -52,7 +53,7 @@ export default function SubmissionsPage({ params }: Props) {
         <CardHeader>
           <CardTitle className="font-headline">Submitted Assignments</CardTitle>
           <CardDescription>
-            {assignmentSubmissions.length} of {submissions.length} students have submitted.
+            {assignmentSubmissions.length} student(s) have submitted.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -68,25 +69,33 @@ export default function SubmissionsPage({ params }: Props) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {assignmentSubmissions.map((submission) => (
-                <TableRow key={submission.id}>
-                  <TableCell className="font-medium">{submission.studentName}</TableCell>
-                  <TableCell>{submission.studentId}</TableCell>
-                  <TableCell>{new Date(submission.submissionDate).toLocaleDateString()}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={cn("text-xs", statusStyles[submission.status])}>
-                      {submission.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>{submission.grade || 'N/A'}</TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="outline" size="sm">
-                       {submission.status === 'Graded' ? <Edit className="mr-2 h-4 w-4" /> : <Check className="mr-2 h-4 w-4" />}
-                      {submission.status === 'Graded' ? 'Edit Grade' : 'Grade'}
-                    </Button>
-                  </TableCell>
+              {assignmentSubmissions.length > 0 ? (
+                assignmentSubmissions.map((submission) => (
+                  <TableRow key={submission.id}>
+                    <TableCell className="font-medium">{submission.studentName}</TableCell>
+                    <TableCell>{submission.studentId}</TableCell>
+                    <TableCell>{new Date(submission.submissionDate).toLocaleDateString()}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className={cn("text-xs", statusStyles[submission.status])}>
+                        {submission.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>{submission.grade || 'N/A'}</TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="outline" size="sm">
+                        {submission.status === 'Graded' ? <Edit className="mr-2 h-4 w-4" /> : <Check className="mr-2 h-4 w-4" />}
+                        {submission.status === 'Graded' ? 'Edit Grade' : 'Grade'}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                    <TableCell colSpan={6} className="text-center h-24 text-muted-foreground">
+                        No submissions yet.
+                    </TableCell>
                 </TableRow>
-              ))}
+              )}
             </TableBody>
           </Table>
         </CardContent>
