@@ -49,73 +49,57 @@ export default function RegisterPage() {
     });
 
     async function onStudentSubmit(data: StudentFormValues) {
-        const { fullName, registrationNumber, email, password } = data;
+        const { email, password, fullName, registrationNumber } = data;
         
-        const { data: authData, error: authError } = await supabase.auth.signUp({
+        const { error } = await supabase.auth.signUp({
             email,
             password,
+            options: {
+                data: {
+                    full_name: fullName,
+                    role: 'student',
+                    registration_number: registrationNumber
+                }
+            }
         });
 
-        if (authError) {
-            toast({ variant: 'destructive', title: 'Registration Failed', description: authError.message });
+        if (error) {
+            toast({ variant: 'destructive', title: 'Registration Failed', description: error.message });
             return;
         }
-
-        if (authData.user) {
-             const { error: profileError } = await supabase.from('profiles').insert({
-                id: authData.user.id,
-                email: email,
-                full_name: fullName,
-                role: 'student',
-                registration_number: registrationNumber
-             });
-             
-             if (profileError) {
-                toast({ variant: 'destructive', title: 'Profile Creation Failed', description: profileError.message });
-                return;
-             }
-             
-             toast({
-                title: "Student Account Created!",
-                description: "Please check your email to confirm your registration.",
-            });
-            router.push('/login');
-        }
+        
+        toast({
+            title: "Student Account Created!",
+            description: "Please check your email to confirm your registration.",
+        });
+        router.push('/login');
     }
 
     async function onLecturerSubmit(data: LecturerFormValues) {
-        const { fullName, department, email, password } = data;
+        const { email, password, fullName, department } = data;
         
-        const { data: authData, error: authError } = await supabase.auth.signUp({
+        const { error } = await supabase.auth.signUp({
             email,
             password,
+            options: {
+                data: {
+                    full_name: fullName,
+                    role: 'lecturer',
+                    department: department
+                }
+            }
         });
 
-        if (authError) {
-            toast({ variant: 'destructive', title: 'Registration Failed', description: authError.message });
+        if (error) {
+            toast({ variant: 'destructive', title: 'Registration Failed', description: error.message });
             return;
         }
         
-        if (authData.user) {
-            const { error: profileError } = await supabase.from('profiles').insert({
-                id: authData.user.id,
-                email: email,
-                full_name: fullName,
-                role: 'lecturer',
-                department: department
-             });
-
-            if (profileError) {
-                toast({ variant: 'destructive', title: 'Profile Creation Failed', description: profileError.message });
-                return;
-            }
-
-            toast({
-                title: "Lecturer Account Created!",
-                description: "Please check your email to confirm your registration.",
-            });
-            router.push('/login');
-        }
+        toast({
+            title: "Lecturer Account Created!",
+            description: "Please check your email to confirm your registration.",
+        });
+        router.push('/login');
     }
 
   return (
@@ -202,7 +186,7 @@ export default function RegisterPage() {
                                     <FormLabel>Department</FormLabel>
                                     <FormControl><Input placeholder="e.g. Computer Science" {...field} /></FormControl>
                                     <FormMessage />
-                                </FormItem>
+                                </Item>
                             )} />
                             <Button type="submit" className="w-full mt-2" disabled={lecturerForm.formState.isSubmitting}>
                                 {lecturerForm.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
