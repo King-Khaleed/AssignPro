@@ -1,5 +1,5 @@
 import { supabase } from './supabase';
-import type { Assignment, Submission, Course } from './types';
+import type { Assignment, Submission, Course, Profile } from './types';
 import { differenceInDays, isBefore } from 'date-fns';
 
 // --- Helper Functions ---
@@ -25,8 +25,6 @@ export const getAssignments = async (): Promise<Assignment[]> => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return [];
 
-    // This is a simplified logic. A real app would have a student_courses link table.
-    // For now, we fetch all assignments and determine status individually.
     const { data: assignments, error: assignmentsError } = await supabase
         .from('assignments')
         .select(`
@@ -46,13 +44,16 @@ export const getAssignments = async (): Promise<Assignment[]> => {
 
     const assignmentsWithStatus = assignments.map(a => {
         const submission = submissions.find(s => s.assignment_id === a.id) || null;
+        const status = getDynamicStatus(a, submission);
         return {
             ...a,
-            status: getDynamicStatus(a, submission),
+            status,
+            grade: submission?.grade,
+            feedback: submission?.feedback,
         };
     });
 
-    return assignmentsWithStatus.sort((a, b) => new Date(a.due_date).getTime() - new Date(b.due_date).getTime());
+    return assignmentsWithStatus.sort((a, b) => new Date(b.due_date).getTime() - new Date(a.due_date).getTime());
 };
 
 
@@ -74,6 +75,9 @@ export const getAssignmentsByLecturer = async (lecturerId: string): Promise<Assi
 };
 
 export const getAssignmentById = async (id: string): Promise<Assignment | null> => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return null;
+
     const { data, error } = await supabase
         .from('assignments')
         .select(`
@@ -87,6 +91,24 @@ export const getAssignmentById = async (id: string): Promise<Assignment | null> 
         console.error('Error fetching assignment by ID:', error);
         return null;
     }
+
+    // If student, get submission status
+    const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single();
+    if (profile?.role === 'student') {
+         const { data: submission } = await supabase.from('submissions')
+            .select('*')
+            .eq('assignment_id', id)
+            .eq('student_id', user.id)
+            .single();
+        const status = getDynamicStatus(data, submission);
+        return { 
+            ...data, 
+            status,
+            grade: submission?.grade,
+            feedback: submission?.feedback,
+        };
+    }
+
     return data;
 };
 
@@ -104,11 +126,14 @@ export const addAssignment = async (assignment: Omit<Assignment, 'id' | 'created
 // --- Submission Functions ---
 
 export const getSubmissionsForLecturerAssignments = async (lecturerId: string): Promise<Submission[]> => {
+    // This seems overly complex. Let's simplify. If we have the assignments, we can get submissions.
+    // The lecturer dashboard already fetches all assignments.
     const { data, error } = await supabase
         .from('submissions')
         .select(`
             *,
-            assignment:assignments!inner(lecturer_id)
+            assignment:assignments!inner(lecturer_id),
+            student:profiles!inner(*)
         `)
         .eq('assignment.lecturer_id', lecturerId);
     
@@ -116,7 +141,6 @@ export const getSubmissionsForLecturerAssignments = async (lecturerId: string): 
         console.error("Error fetching submissions for lecturer:", error);
         return [];
     }
-    // The query returns submission where the inner join succeeded.
     return data;
 }
 
@@ -127,7 +151,8 @@ export const getSubmissionsForAssignment = async (assignmentId: string): Promise
             *,
             student:profiles(*)
         `)
-        .eq('assignment_id', assignmentId);
+        .eq('assignment_id', assignmentId)
+        .order('submitted_at', { ascending: true });
 
     if (error) {
         console.error('Error fetching submissions for assignment:', error);
@@ -137,13 +162,13 @@ export const getSubmissionsForAssignment = async (assignmentId: string): Promise
 }
 
 
-export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitted_at' | 'file_url' | 'file_name' | 'file_size' | 'status' | 'student'>, file: File) => {
+export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitted_at' | 'file_url' | 'file_name' | 'file_size' | 'status' | 'student' | 'grade' | 'feedback' | 'graded_at' | 'graded_by' | 'plagiarism_score' >, file: File) => {
     
     // 1. Upload the file to Supabase Storage
     const filePath = `${submission.student_id}/${submission.assignment_id}/${file.name}`;
     const { error: uploadError } = await supabase.storage
         .from('submissions')
-        .upload(filePath, file);
+        .upload(filePath, file, { upsert: true });
 
     if (uploadError) {
         console.error('Error uploading file:', uploadError);
@@ -162,20 +187,52 @@ export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitt
     }
 
     // 3. Create the submission record in the database
+    const submissionData = {
+        ...submission,
+        file_url: publicUrl,
+        file_name: file.name,
+        file_size: file.size,
+        submitted_at: new Date().toISOString(),
+        status: 'submitted' as const,
+    };
+    
     const { data, error } = await supabase
         .from('submissions')
-        .insert([{ 
-            ...submission,
-            file_url: publicUrl,
-            file_name: file.name,
-            file_size: file.size,
-            submitted_at: new Date().toISOString(),
-            status: 'submitted',
-         }])
+        .upsert(submissionData, { onConflict: 'assignment_id, student_id' })
         .select()
         .single();
     
     return { data, error };
 };
 
+export const gradeSubmission = async ({ submissionId, grade, feedback, lecturerId }: { submissionId: string; grade: number; feedback: string; lecturerId: string; }) => {
+    const { data, error } = await supabase
+        .from('submissions')
+        .update({
+            grade,
+            feedback,
+            status: 'graded' as const,
+            graded_at: new Date().toISOString(),
+            graded_by: lecturerId,
+        })
+        .eq('id', submissionId)
+        .select()
+        .single();
+
+    return { data, error };
+}
+
+// --- Course Functions ---
+
+export async function getLecturerCourses(lecturerId: string): Promise<Course[]> {
+    const { data, error } = await supabase
+        .from('courses')
+        .select('*')
+        .eq('lecturer_id', lecturerId);
     
+    if (error) {
+        console.error("Error fetching lecturer courses:", error);
+        return [];
+    }
+    return data;
+}

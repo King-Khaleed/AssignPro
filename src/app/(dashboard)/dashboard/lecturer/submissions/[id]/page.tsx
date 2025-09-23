@@ -1,6 +1,6 @@
 'use client';
 
-import { getAssignmentById, getSubmissionsForAssignment } from '@/lib/data';
+import { getAssignmentById, getSubmissionsForAssignment, gradeSubmission } from '@/lib/data';
 import type { Assignment, Submission, Profile } from '@/lib/types';
 import { notFound } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -8,10 +8,16 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
-import { ArrowLeft, Check, Download, Edit, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Check, Download, Edit, AlertCircle, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useMemo, useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/hooks/use-auth';
 
 type Props = {
   params: { id: string };
@@ -22,23 +28,96 @@ const statusStyles: { [key: string]: string } = {
   'submitted': 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
 };
 
+function GradeSubmissionDialog({ submission, onGrade }: { submission: Submission, onGrade: () => void }) {
+    const { user } = useAuth();
+    const { toast } = useToast();
+    const [grade, setGrade] = useState<string>(submission.grade?.toString() || '');
+    const [feedback, setFeedback] = useState<string>(submission.feedback || '');
+    const [isGrading, setIsGrading] = useState(false);
+    
+    const handleGrade = async () => {
+        if (!user) {
+            toast({ variant: 'destructive', title: "Authentication error" });
+            return;
+        }
+        if (!grade || parseInt(grade) < 0 || parseInt(grade) > 100) {
+            toast({ variant: 'destructive', title: "Invalid grade", description: "Grade must be between 0 and 100." });
+            return;
+        }
+        
+        setIsGrading(true);
+        const { error } = await gradeSubmission({
+            submissionId: submission.id,
+            grade: parseInt(grade),
+            feedback: feedback,
+            lecturerId: user.id
+        });
+        setIsGrading(false);
+        
+        if (error) {
+            toast({ variant: 'destructive', title: "Grading failed", description: error.message });
+        } else {
+            toast({ title: "Submission graded successfully!" });
+            onGrade(); // Callback to refresh data
+        }
+    };
+
+    return (
+        <Dialog>
+            <DialogTrigger asChild>
+                <Button variant="outline" size="sm">
+                    {submission.status === 'graded' ? <Edit className="mr-2 h-4 w-4" /> : <Check className="mr-2 h-4 w-4" />}
+                    {submission.status === 'graded' ? 'Edit Grade' : 'Grade'}
+                </Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Grade Submission</DialogTitle>
+                    <DialogDescription>
+                        Provide a grade and feedback for {(submission.student as Profile).full_name}.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                    <div className="grid grid-cols-4 items-center gap-4">
+                        <Label htmlFor="grade" className="text-right">Grade (0-100)</Label>
+                        <Input id="grade" type="number" value={grade} onChange={(e) => setGrade(e.target.value)} className="col-span-3" />
+                    </div>
+                    <div className="grid grid-cols-4 items-center gap-4">
+                        <Label htmlFor="feedback" className="text-right">Feedback</Label>
+                        <Textarea id="feedback" value={feedback} onChange={(e) => setFeedback(e.target.value)} className="col-span-3" />
+                    </div>
+                </div>
+                <DialogFooter>
+                    <DialogClose asChild>
+                        <Button type="button" variant="secondary">Cancel</Button>
+                    </DialogClose>
+                    <Button onClick={handleGrade} disabled={isGrading}>
+                        {isGrading && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                        Submit Grade
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    )
+}
 
 export default function SubmissionsPage({ params }: Props) {
   const [loading, setLoading] = useState(true);
   const [assignment, setAssignment] = useState<Assignment | null>(null);
   const [assignmentSubmissions, setAssignmentSubmissions] = useState<Submission[]>([]);
 
+  const loadData = async () => {
+    setLoading(true);
+    const [assignmentData, submissionsData] = await Promise.all([
+      getAssignmentById(params.id),
+      getSubmissionsForAssignment(params.id)
+    ]);
+    setAssignment(assignmentData);
+    setAssignmentSubmissions(submissionsData);
+    setLoading(false);
+  };
+
   useEffect(() => {
-    async function loadData() {
-      setLoading(true);
-      const [assignmentData, submissionsData] = await Promise.all([
-        getAssignmentById(params.id),
-        getSubmissionsForAssignment(params.id)
-      ]);
-      setAssignment(assignmentData);
-      setAssignmentSubmissions(submissionsData);
-      setLoading(false);
-    }
     loadData();
   }, [params.id]);
   
@@ -63,7 +142,6 @@ export default function SubmissionsPage({ params }: Props) {
               <TableHeader>
                 <TableRow>
                   <TableHead>Student Name</TableHead>
-                  <TableHead>Student ID</TableHead>
                   <TableHead>Submission Date</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Grade</TableHead>
@@ -88,7 +166,6 @@ export default function SubmissionsPage({ params }: Props) {
   const SkeletonRow = () => (
     <TableRow>
       <TableCell><Skeleton className="h-5 w-24" /></TableCell>
-      <TableCell><Skeleton className="h-5 w-20" /></TableCell>
       <TableCell><Skeleton className="h-5 w-20" /></TableCell>
       <TableCell><Skeleton className="h-6 w-28" /></TableCell>
       <TableCell><Skeleton className="h-5 w-10" /></TableCell>
@@ -133,7 +210,8 @@ export default function SubmissionsPage({ params }: Props) {
                 <TableHead>Submission Date</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Grade</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>Actions</TableHead>
+                <TableHead className="text-right">Download</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -148,11 +226,15 @@ export default function SubmissionsPage({ params }: Props) {
                       </Badge>
                     </TableCell>
                     <TableCell>{submission.grade || 'N/A'}</TableCell>
+                    <TableCell>
+                      <GradeSubmissionDialog submission={submission} onGrade={loadData} />
+                    </TableCell>
                     <TableCell className="text-right">
-                      <Button variant="outline" size="sm">
-                        {submission.status === 'graded' ? <Edit className="mr-2 h-4 w-4" /> : <Check className="mr-2 h-4 w-4" />}
-                        {submission.status === 'graded' ? 'Edit Grade' : 'Grade'}
-                      </Button>
+                       <Button variant="ghost" size="icon" asChild>
+                            <a href={submission.file_url} download target="_blank" rel="noopener noreferrer">
+                                <Download className="h-4 w-4" />
+                            </a>
+                        </Button>
                     </TableCell>
                   </TableRow>
                 ))
@@ -174,5 +256,3 @@ export default function SubmissionsPage({ params }: Props) {
     </div>
   );
 }
-
-    

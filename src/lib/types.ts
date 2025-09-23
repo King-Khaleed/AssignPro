@@ -21,6 +21,10 @@ export type Assignment = Omit<Database['public']['Tables']['assignments']['Row']
   status: 'Not Submitted' | 'Submitted' | 'Graded' | 'Overdue' | 'Due Soon';
   /** The full course object, expanded from the course_id foreign key. */
   course: Course | { [key: string]: unknown };
+  /** Optional grade if the assignment has been graded. */
+  grade?: number | null;
+  /** Optional feedback if the assignment has been graded. */
+  feedback?: string | null;
 };
 
 /**
@@ -31,5 +35,3 @@ export type Submission = Omit<Database['public']['Tables']['submissions']['Row']
   /** The full profile object of the student, expanded from the student_id foreign key. */
   student: Profile | { [key: string]: unknown };
 };
-
-    

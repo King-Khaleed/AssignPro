@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { getAssignmentById, addSubmission } from '@/lib/data';
 import { notFound, useRouter } from 'next/navigation';
 import { PlagiarismChecker } from '@/components/plagiarism-checker';
@@ -54,6 +54,14 @@ export default function SubmitAssignmentPage({ params }: Props) {
              <Skeleton className="h-9 w-48 mb-4" />
              <Skeleton className="h-8 w-1/2" />
              <Skeleton className="h-5 w-1/4" />
+             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div className="lg:col-span-2">
+                    <Skeleton className="h-96 w-full" />
+                </div>
+                <div>
+                     <Skeleton className="h-64 w-full" />
+                </div>
+            </div>
         </div>
     );
   }
@@ -105,6 +113,7 @@ export default function SubmitAssignmentPage({ params }: Props) {
     setIsUploading(true);
     setUploadProgress(0);
 
+    // Simulate progress
     const progressInterval = setInterval(() => {
       setUploadProgress((prev) => {
         if (prev >= 95) {
@@ -153,7 +162,7 @@ export default function SubmitAssignmentPage({ params }: Props) {
               </Link>
             </Button>
             <h1 className="text-3xl font-bold font-headline tracking-tight">{assignment.title}</h1>
-            <p className="text-muted-foreground">{(assignment.course as {name: string}).name}</p>
+            <p className="text-muted-foreground">{(assignment.course as {name: string})?.name}</p>
         </div>
       </div>
 
@@ -234,8 +243,10 @@ export default function SubmitAssignmentPage({ params }: Props) {
                     <CardTitle className="text-lg font-headline">Assignment Details</CardTitle>
                 </CardHeader>
                 <CardContent className="text-sm space-y-2">
-                    <p><strong>Due Date:</strong> {new Date(assignment.due_date).toLocaleDateString()}</p>
-                    <p className="text-muted-foreground pt-2">{assignment.description}</p>
+                    <p><strong>Due Date:</strong> {new Date(assignment.due_date).toLocaleString()}</p>
+                    <div className="prose prose-sm max-w-none text-muted-foreground pt-2">
+                        <p>{assignment.description}</p>
+                    </div>
                 </CardContent>
             </Card>
         </div>
@@ -243,5 +254,3 @@ export default function SubmitAssignmentPage({ params }: Props) {
     </div>
   );
 }
-
-    

@@ -35,7 +35,7 @@ export default function FeedbackPage({ params }: Props) {
         <Card className="mb-8">
           <CardHeader>
             <CardTitle className="text-2xl font-headline">{assignment.title}</CardTitle>
-            <CardDescription>{assignment.course}</CardDescription>
+            <CardDescription>{(assignment.course as {name: string})?.name}</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="flex items-baseline space-x-2">
