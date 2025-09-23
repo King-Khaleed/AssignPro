@@ -17,7 +17,11 @@ const getUsers = (): User[] => {
         return initialUsers;
     }
     const users = localStorage.getItem('users');
-    return users ? JSON.parse(users) : initialUsers;
+    if (!users) {
+        setUsers(initialUsers);
+        return initialUsers;
+    }
+    return JSON.parse(users);
 };
 
 const setUsers = (users: User[]) => {
@@ -31,9 +35,11 @@ export const getUserByEmail = (email: string): User | undefined => {
     return users.find(user => user.email.toLowerCase() === email.toLowerCase());
 };
 
-export const addUser = (user: User) => {
+export const addUser = (user: Omit<User, 'name'> & { fullName: string }) => {
     const users = getUsers();
-    setUsers([...users, user]);
+    const { fullName, ...rest } = user;
+    const newUser = { name: fullName, ...rest };
+    setUsers([...users, newUser]);
 };
 
 export const updateUser = (email: string, updates: Partial<User>): boolean => {

@@ -11,7 +11,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useAuth } from '@/hooks/use-auth.tsx';
 import { useToast } from '@/hooks/use-toast';
-import { updateUser, User } from '@/lib/users';
+import { updateUser, User, getUserByEmail } from '@/lib/users';
 import { Loader2 } from 'lucide-react';
 
 const profileSchema = z.object({
@@ -58,7 +58,7 @@ export default function ProfilePage() {
     const success = updateUser(user.email, updatedUserData as User);
 
     if (success) {
-      login(updatedUserData); 
+      login(updatedUserData as User);
       toast({ title: 'Profile Updated', description: 'Your personal information has been saved.' });
     } else {
       toast({ variant: 'destructive', title: 'Update Failed', description: 'Could not update profile.' });
@@ -69,9 +69,9 @@ export default function ProfilePage() {
     if (!user) return;
     await new Promise(resolve => setTimeout(resolve, 1000));
 
-    const mockDbUser = JSON.parse(localStorage.getItem('users') || '[]').find((u: User) => u.email === user.email);
+    const mockDbUser = getUserByEmail(user.email);
 
-    if (mockDbUser.password !== data.currentPassword) {
+    if (mockDbUser?.password !== data.currentPassword) {
       passwordForm.setError('currentPassword', { message: 'Incorrect current password.' });
       return;
     }
