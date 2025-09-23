@@ -4,7 +4,9 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { Clock, CheckCircle, AlertTriangle, FileText } from 'lucide-react';
+import { Clock, CheckCircle, AlertTriangle, FileText, Eye } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 
 const statusStyles = {
   'Graded': 'bg-green-100 text-green-800 border-green-300 dark:bg-green-900/50 dark:text-green-300 dark:border-green-700',
@@ -23,9 +25,17 @@ const statusIcons = {
 export default function DashboardPage() {
   return (
     <div className="container mx-auto px-4 py-8">
-       <div className="mb-8">
-        <h1 className="text-3xl font-bold font-headline tracking-tight">Welcome back, Jane!</h1>
-        <p className="text-muted-foreground">Here is a list of your current and past assignments.</p>
+       <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+        <div>
+          <h1 className="text-3xl font-bold font-headline tracking-tight">Welcome back, Jane!</h1>
+          <p className="text-muted-foreground">Here is a list of your current and past assignments.</p>
+        </div>
+        <div className="flex items-center space-x-2">
+          <Switch id="lecturer-view" asChild>
+            <Link href="/dashboard/lecturer" />
+          </Switch>
+          <Label htmlFor="lecturer-view">View as Lecturer</Label>
+        </div>
       </div>
       
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">

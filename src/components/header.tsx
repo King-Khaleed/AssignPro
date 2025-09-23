@@ -7,6 +7,8 @@ import {
   LogOut,
   User,
   PanelLeft,
+  Briefcase,
+  GraduationCap
 } from 'lucide-react';
 
 import {
@@ -29,11 +31,18 @@ import { cn } from '@/lib/utils';
 
 export function Header() {
   const pathname = usePathname();
+  const isLecturerView = pathname.includes('/lecturer');
 
   const navItems = [
-    { href: '/dashboard', icon: Home, label: 'Dashboard' },
-    { href: '/dashboard/profile', icon: User, label: 'Profile & Settings' },
+    { href: '/dashboard', icon: GraduationCap, label: 'Student Dashboard', lecturer: false },
+    { href: '/dashboard/lecturer', icon: Briefcase, label: 'Lecturer Dashboard', lecturer: true },
+    { href: '/dashboard/profile', icon: User, label: 'Profile & Settings', lecturer: null },
   ];
+  
+  const currentNavItems = isLecturerView 
+    ? navItems.filter(item => item.lecturer || item.lecturer === null)
+    : navItems.filter(item => !item.lecturer || item.lecturer === null);
+
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b bg-background/80 backdrop-blur-sm px-4 md:px-6">
@@ -42,11 +51,11 @@ export function Header() {
           <Book className="h-6 w-6" />
           <span className="font-headline">AssignPro</span>
         </Link>
-        {navItems.map((item) => (
+        {currentNavItems.map((item) => (
            <Link
             key={item.href}
             href={item.href}
-            className={cn("transition-colors hover:text-foreground", pathname.startsWith(item.href) ? "text-foreground" : "text-muted-foreground")}
+            className={cn("transition-colors hover:text-foreground", pathname === item.href ? "text-foreground" : "text-muted-foreground")}
           >
             {item.label}
           </Link>
@@ -65,7 +74,7 @@ export function Header() {
               <Book className="h-6 w-6" />
               <span className="sr-only">AssignPro</span>
             </Link>
-             {navItems.map((item) => (
+             {currentNavItems.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
@@ -83,14 +92,14 @@ export function Header() {
           <DropdownMenuTrigger asChild>
             <Button variant="secondary" size="icon" className="rounded-full">
               <Avatar>
-                <AvatarImage src="https://i.pravatar.cc/150?u=a042581f4e29026704d" alt="User" />
-                <AvatarFallback>U</AvatarFallback>
+                <AvatarImage src={isLecturerView ? "https://i.pravatar.cc/150?u=a042581f4e29026704e" : "https://i.pravatar.cc/150?u=a042581f4e29026704d"} alt="User" />
+                <AvatarFallback>{isLecturerView ? 'L' : 'S'}</AvatarFallback>
               </Avatar>
               <span className="sr-only">Toggle user menu</span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuLabel>My Account</DropdownMenuLabel>
+            <DropdownMenuLabel>{isLecturerView ? 'Lecturer Account' : 'Student Account'}</DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link href="/dashboard/profile">

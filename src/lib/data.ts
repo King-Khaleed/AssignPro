@@ -1,4 +1,4 @@
-import type { Assignment } from './types';
+import type { Assignment, Submission } from './types';
 
 export const assignments: Assignment[] = [
   {
@@ -52,3 +52,58 @@ export const assignments: Assignment[] = [
     description: 'Curate a digital portfolio of 10 key art pieces from the High Renaissance, with a brief analysis of each.'
   },
 ];
+
+
+export const submissions: Submission[] = [
+    {
+        id: 'SUB001',
+        assignmentId: 'CS101-01',
+        studentName: 'Alice Johnson',
+        studentId: 'U-2023-1001',
+        submissionDate: '2024-09-14',
+        status: 'Graded',
+        grade: 'A-'
+    },
+    {
+        id: 'SUB002',
+        assignmentId: 'CS101-01',
+        studentName: 'Bob Williams',
+        studentId: 'U-2023-1002',
+        submissionDate: '2024-09-15',
+        status: 'Graded',
+        grade: 'B+'
+    },
+    {
+        id: 'SUB003',
+        assignmentId: 'PHY203-01',
+        studentName: 'Charlie Brown',
+        studentId: 'U-2023-1003',
+        submissionDate: '2024-09-19',
+        status: 'Awaiting Grading'
+    },
+     {
+        id: 'SUB004',
+        assignmentId: 'PHY203-01',
+        studentName: 'Diana Prince',
+        studentId: 'U-2023-1004',
+        submissionDate: '2024-09-20',
+        status: 'Awaiting Grading'
+    },
+    {
+        id: 'SUB005',
+        assignmentId: 'CS101-01',
+        studentName: 'Eve Adams',
+        studentId: 'U-2023-1005',
+        submissionDate: '2024-09-13',
+        status: 'Graded',
+        grade: 'A'
+    }
+];
+
+export const courseData = {
+    id: "CS101",
+    name: "Computer Science 101",
+    students: 45,
+    averageGrade: "B+",
+    submissionRate: 0.9,
+}

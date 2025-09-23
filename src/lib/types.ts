@@ -8,3 +8,13 @@ export type Assignment = {
   grade?: string;
   feedback?: string;
 };
+
+export type Submission = {
+  id: string;
+  assignmentId: string;
+  studentName: string;
+  studentId: string;
+  submissionDate: string;
+  status: 'Awaiting Grading' | 'Graded';
+  grade?: string;
+};
