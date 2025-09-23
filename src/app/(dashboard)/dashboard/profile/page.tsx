@@ -55,11 +55,10 @@ export default function ProfilePage() {
     
     const updatedUserData = { ...user, name: data.name, email: data.email };
     
-    // In real app, you would also need to update email on the server
     const success = updateUser(user.email, updatedUserData as User);
 
     if (success) {
-      login(updatedUserData); // Update auth context
+      login(updatedUserData); 
       toast({ title: 'Profile Updated', description: 'Your personal information has been saved.' });
     } else {
       toast({ variant: 'destructive', title: 'Update Failed', description: 'Could not update profile.' });
@@ -70,7 +69,6 @@ export default function ProfilePage() {
     if (!user) return;
     await new Promise(resolve => setTimeout(resolve, 1000));
 
-    // This is a mock check. In a real app, you'd verify against the stored hash.
     const mockDbUser = JSON.parse(localStorage.getItem('users') || '[]').find((u: User) => u.email === user.email);
 
     if (mockDbUser.password !== data.currentPassword) {
