@@ -51,24 +51,30 @@ export default function RegisterPage() {
     async function onStudentSubmit(data: StudentFormValues) {
         const { fullName, registrationNumber, email, password } = data;
         
-        const { data: { user }, error } = await supabase.auth.signUp({
+        const { data: authData, error: authError } = await supabase.auth.signUp({
             email,
             password,
-            options: {
-                data: {
-                    full_name: fullName,
-                    role: 'student',
-                    registration_number: registrationNumber,
-                }
-            }
         });
 
-        if (error) {
-            toast({ variant: 'destructive', title: 'Registration Failed', description: error.message });
+        if (authError) {
+            toast({ variant: 'destructive', title: 'Registration Failed', description: authError.message });
             return;
         }
 
-        if (user) {
+        if (authData.user) {
+             const { error: profileError } = await supabase.from('profiles').insert({
+                id: authData.user.id,
+                email: email,
+                full_name: fullName,
+                role: 'student',
+                registration_number: registrationNumber
+             });
+             
+             if (profileError) {
+                toast({ variant: 'destructive', title: 'Profile Creation Failed', description: profileError.message });
+                return;
+             }
+             
              toast({
                 title: "Student Account Created!",
                 description: "Please check your email to confirm your registration.",
@@ -80,24 +86,30 @@ export default function RegisterPage() {
     async function onLecturerSubmit(data: LecturerFormValues) {
         const { fullName, department, email, password } = data;
         
-        const { data: { user }, error } = await supabase.auth.signUp({
+        const { data: authData, error: authError } = await supabase.auth.signUp({
             email,
             password,
-            options: {
-                data: {
-                    full_name: fullName,
-                    role: 'lecturer',
-                    department: department,
-                }
-            }
         });
 
-        if (error) {
-            toast({ variant: 'destructive', title: 'Registration Failed', description: error.message });
+        if (authError) {
+            toast({ variant: 'destructive', title: 'Registration Failed', description: authError.message });
             return;
         }
         
-        if (user) {
+        if (authData.user) {
+            const { error: profileError } = await supabase.from('profiles').insert({
+                id: authData.user.id,
+                email: email,
+                full_name: fullName,
+                role: 'lecturer',
+                department: department
+             });
+
+            if (profileError) {
+                toast({ variant: 'destructive', title: 'Profile Creation Failed', description: profileError.message });
+                return;
+            }
+
             toast({
                 title: "Lecturer Account Created!",
                 description: "Please check your email to confirm your registration.",
