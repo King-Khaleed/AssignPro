@@ -1,4 +1,5 @@
 
+
 import { supabase } from './supabase';
 import type { Assignment, Submission, Course, Profile } from './types';
 import { differenceInDays, isBefore } from 'date-fns';
@@ -127,17 +128,31 @@ export const addAssignment = async (assignment: Omit<Assignment, 'id' | 'created
 // --- Submission Functions ---
 
 export const getSubmissionsForLecturerAssignments = async (lecturerId: string): Promise<Submission[]> => {
-    const { data, error } = await supabase.rpc('get_submissions_for_lecturer', {
-      lecturer_uuid: lecturerId
-    });
+    // If lecturer has no assignments, return empty array to prevent query error
+    const { data: assignments, error: assignmentsError } = await supabase
+        .from('assignments')
+        .select('id')
+        .eq('lecturer_id', lecturerId);
 
-    if (error) {
-        console.error("Error fetching submissions for lecturer via RPC:", error);
+    if (assignmentsError || !assignments || assignments.length === 0) {
+        if (assignmentsError) {
+            console.error("Error fetching lecturer's assignments for submission check:", assignmentsError);
+        }
         return [];
     }
-    // The RPC function returns submissions with a nested student profile object.
-    // We need to cast it to the correct type.
-    return data as Submission[];
+
+    const assignmentIds = assignments.map(a => a.id);
+
+    const { data, error } = await supabase
+        .from('submissions')
+        .select('*, student:profiles(id, full_name)')
+        .in('assignment_id', assignmentIds);
+
+    if (error) {
+        console.error("Error fetching submissions for lecturer:", error);
+        return [];
+    }
+    return data;
 }
 
 
@@ -146,7 +161,7 @@ export const getSubmissionsForAssignment = async (assignmentId: string): Promise
         .from('submissions')
         .select(`
             *,
-            student:profiles(*)
+            student:profiles(full_name)
         `)
         .eq('assignment_id', assignmentId)
         .order('submitted_at', { ascending: true });
