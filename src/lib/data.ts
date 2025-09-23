@@ -1,3 +1,4 @@
+
 import { supabase } from './supabase';
 import type { Assignment, Submission, Course, Profile } from './types';
 import { differenceInDays, isBefore } from 'date-fns';
@@ -126,36 +127,19 @@ export const addAssignment = async (assignment: Omit<Assignment, 'id' | 'created
 // --- Submission Functions ---
 
 export const getSubmissionsForLecturerAssignments = async (lecturerId: string): Promise<Submission[]> => {
-    const { data: assignments, error: assignmentsError } = await supabase
-        .from('assignments')
-        .select('id')
-        .eq('lecturer_id', lecturerId);
-
-    if (assignmentsError) {
-        console.error("Error fetching lecturer's assignments for submissions:", assignmentsError);
-        return [];
-    }
-
-    const assignmentIds = assignments.map(a => a.id);
-
-    if (assignmentIds.length === 0) {
-        return [];
-    }
-
-    const { data, error } = await supabase
-        .from('submissions')
-        .select(`
-            *,
-            student:profiles(*)
-        `)
-        .in('assignment_id', assignmentIds);
+    const { data, error } = await supabase.rpc('get_submissions_for_lecturer', {
+      lecturer_uuid: lecturerId
+    });
 
     if (error) {
-        console.error("Error fetching submissions for lecturer:", error);
+        console.error("Error fetching submissions for lecturer via RPC:", error);
         return [];
     }
-    return data;
+    // The RPC function returns submissions with a nested student profile object.
+    // We need to cast it to the correct type.
+    return data as Submission[];
 }
+
 
 export const getSubmissionsForAssignment = async (assignmentId: string): Promise<Submission[]> => {
     const { data, error } = await supabase
@@ -247,3 +231,4 @@ export async function getLecturerCourses(lecturerId: string): Promise<Course[]> 
     }
     return data;
 }
+
