@@ -1,63 +1,73 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
-
-type User = {
-    name: string;
-    email: string;
-    role: 'student' | 'lecturer';
-};
+import { createContext, useContext, useState, useEffect, ReactNode, useMemo } from 'react';
+import { supabase } from '@/lib/supabase';
+import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
+import type { Profile } from '@/lib/types';
 
 type AuthContextType = {
-    isAuthenticated: boolean;
-    user: User | null;
+    user: Profile | null;
     isLoading: boolean;
-    login: (user: User) => void;
-    logout: () => void;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const AUTH_STORAGE_KEY = 'assignpro_auth';
-
 export function AuthProvider({ children }: { children: ReactNode }) {
-    const [user, setUser] = useState<User | null>(null);
+    const [user, setUser] = useState<Profile | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
-        try {
-            const storedAuth = localStorage.getItem(AUTH_STORAGE_KEY);
-            if (storedAuth) {
-                const parsedAuth = JSON.parse(storedAuth);
-                if (parsedAuth.user && parsedAuth.isAuthenticated) {
-                    setUser(parsedAuth.user);
-                }
+        const getActiveSession = async () => {
+            const { data: { session }, error } = await supabase.auth.getSession();
+            if (error) {
+                console.error("Error getting session:", error.message);
             }
-        } catch (error) {
-            console.error("Failed to parse auth from localStorage", error);
-            localStorage.removeItem(AUTH_STORAGE_KEY);
-        }
-        setIsLoading(false);
+            return session;
+        };
+
+        const fetchUserProfile = async (user: User | null): Promise<Profile | null> => {
+            if (!user) return null;
+            
+            const { data: profile, error } = await supabase
+                .from('profiles')
+                .select('*')
+                .eq('id', user.id)
+                .single();
+            
+            if (error) {
+                console.error("Error fetching profile:", error.message);
+                return null;
+            }
+            return profile;
+        };
+
+        const initializeAuth = async () => {
+            setIsLoading(true);
+            const session = await getActiveSession();
+            const profile = await fetchUserProfile(session?.user ?? null);
+            setUser(profile);
+            setIsLoading(false);
+        };
+        
+        initializeAuth();
+
+        const { data: authListener } = supabase.auth.onAuthStateChange(
+            async (event: AuthChangeEvent, session: Session | null) => {
+                const profile = await fetchUserProfile(session?.user ?? null);
+                setUser(profile);
+                setIsLoading(false);
+            }
+        );
+
+        return () => {
+            authListener?.subscription.unsubscribe();
+        };
     }, []);
 
-    const login = useCallback((userData: User) => {
-        const authData = { user: userData, isAuthenticated: true };
-        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authData));
-        setUser(userData);
-    }, []);
-
-    const logout = useCallback(() => {
-        localStorage.removeItem(AUTH_STORAGE_KEY);
-        setUser(null);
-    }, []);
-
-    const value = {
-        isAuthenticated: !!user,
+    const value = useMemo(() => ({
         user,
         isLoading,
-        login,
-        logout,
-    };
+    }), [user, isLoading]);
 
     return (
         <AuthContext.Provider value={value}>

@@ -13,12 +13,9 @@ import { Book, GraduationCap, Briefcase, Loader2 } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { addUser, getUserByEmail } from '@/lib/users';
+import { supabase } from '@/lib/supabase';
 
-const passwordValidation = z.string().min(8, 'Password must be at least 8 characters long').refine(
-    (password) => /[A-Z]/.test(password) && /[a-z]/.test(password) && /[0-9]/.test(password),
-    { message: 'Password must contain at least one uppercase letter, one lowercase letter, and one number.' }
-);
+const passwordValidation = z.string().min(8, 'Password must be at least 8 characters long');
 
 const studentSchema = z.object({
   fullName: z.string().min(3, 'Full name must be at least 3 characters.'),
@@ -52,33 +49,61 @@ export default function RegisterPage() {
     });
 
     async function onStudentSubmit(data: StudentFormValues) {
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        if (getUserByEmail(data.email)) {
-            studentForm.setError('email', { type: 'manual', message: 'An account with this email already exists.' });
+        const { fullName, registrationNumber, email, password } = data;
+        
+        const { data: { user }, error } = await supabase.auth.signUp({
+            email,
+            password,
+            options: {
+                data: {
+                    full_name: fullName,
+                    role: 'student',
+                    registration_number: registrationNumber,
+                }
+            }
+        });
+
+        if (error) {
+            toast({ variant: 'destructive', title: 'Registration Failed', description: error.message });
             return;
         }
 
-        addUser({ ...data, role: 'student' });
-        toast({
-            title: "Student Account Created!",
-            description: "You can now log in with your credentials.",
-        });
-        router.push('/login');
+        if (user) {
+             toast({
+                title: "Student Account Created!",
+                description: "Please check your email to confirm your registration.",
+            });
+            router.push('/login');
+        }
     }
 
     async function onLecturerSubmit(data: LecturerFormValues) {
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        if (getUserByEmail(data.email)) {
-            lecturerForm.setError('email', { type: 'manual', message: 'An account with this email already exists.' });
+        const { fullName, department, email, password } = data;
+        
+        const { data: { user }, error } = await supabase.auth.signUp({
+            email,
+            password,
+            options: {
+                data: {
+                    full_name: fullName,
+                    role: 'lecturer',
+                    department: department,
+                }
+            }
+        });
+
+        if (error) {
+            toast({ variant: 'destructive', title: 'Registration Failed', description: error.message });
             return;
         }
-
-        addUser({ ...data, role: 'lecturer' });
-        toast({
-            title: "Lecturer Account Created!",
-            description: "You can now log in with your credentials.",
-        });
-        router.push('/login');
+        
+        if (user) {
+            toast({
+                title: "Lecturer Account Created!",
+                description: "Please check your email to confirm your registration.",
+            });
+            router.push('/login');
+        }
     }
 
   return (

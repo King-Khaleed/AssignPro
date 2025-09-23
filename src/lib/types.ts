@@ -4,6 +4,13 @@
  * for the data structures expected by components and functions.
  */
 
+import type { Database } from './types_db';
+
+/**
+ * Represents a user profile in the system.
+ */
+export type Profile = Database['public']['Tables']['profiles']['Row'];
+
 /**
  * Represents a single assignment in the system.
  * It includes details about the assignment, its due date, status, and any associated grading information.
