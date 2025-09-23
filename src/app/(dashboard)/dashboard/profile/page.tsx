@@ -14,6 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useEffect } from 'react';
+import { Label } from '@/components/ui/label';
 
 const profileSchema = z.object({
   full_name: z.string().min(3, 'Full name must be at least 3 characters.'),
@@ -103,24 +104,24 @@ export default function ProfilePage() {
             <CardHeader>
                 <CardTitle className="font-headline">Notifications</CardTitle>
                 <CardDescription>Manage how you receive notifications.</CardDescription>
-            </Header>
+            </CardHeader>
             <CardContent className="space-y-4">
                  <div className="flex items-center justify-between space-x-2 p-4 border rounded-lg">
-                    <FormLabel htmlFor="email-notifications" className="flex flex-col space-y-1">
+                    <Label htmlFor="email-notifications" className="flex flex-col space-y-1">
                         <span>Email Notifications</span>
                         <span className="font-normal leading-snug text-muted-foreground">
                         Receive email updates for grades and feedback.
                         </span>
-                    </FormLabel>
+                    </Label>
                     <Switch id="email-notifications" defaultChecked />
                 </div>
                  <div className="flex items-center justify-between space-x-2 p-4 border rounded-lg">
-                    <FormLabel htmlFor="push-notifications" className="flex flex-col space-y-1">
+                    <Label htmlFor="push-notifications" className="flex flex-col space-y-1">
                         <span>Push Notifications</span>
                         <span className="font-normal leading-snug text-muted-foreground">
                         Get push notifications on your devices.
                         </span>
-                    </FormLabel>
+                    </Label>
                     <Switch id="push-notifications" />
                 </div>
             </CardContent>
