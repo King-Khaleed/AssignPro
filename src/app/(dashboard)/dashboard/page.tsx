@@ -6,9 +6,10 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { Clock, CheckCircle, AlertTriangle, FileText } from 'lucide-react';
+import { Clock, CheckCircle, AlertTriangle, FileText, Inbox } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth.tsx';
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const statusStyles = {
   'Graded': 'bg-green-100 text-green-800 border-green-300 dark:bg-green-900/50 dark:text-green-300 dark:border-green-700',
@@ -24,10 +25,67 @@ const statusIcons = {
     'Overdue': <AlertTriangle className="h-4 w-4" />,
 }
 
+const SkeletonCard = () => (
+    <Card className="flex flex-col">
+        <CardHeader>
+            <div className="flex items-start justify-between gap-4">
+                <Skeleton className="h-6 w-3/4" />
+                <Skeleton className="h-6 w-24" />
+            </div>
+             <Skeleton className="h-4 w-1/3" />
+        </CardHeader>
+        <CardContent className="flex-grow space-y-2">
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-2/3" />
+        </CardContent>
+        <CardFooter className="flex justify-between items-center">
+            <Skeleton className="h-5 w-1/2" />
+            <Skeleton className="h-9 w-24" />
+        </CardFooter>
+    </Card>
+);
+
 export default function DashboardPage() {
   const { user } = useAuth();
+  const [loading, setLoading] = useState(true);
   const assignments = useMemo(() => getAssignments(), []);
   
+  useEffect(() => {
+    const timer = setTimeout(() => setLoading(false), 1000); // Simulate data fetching
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (loading) {
+    return (
+        <div className="container mx-auto px-4 py-8">
+            <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+                <div>
+                  <h1 className="text-3xl font-bold font-headline tracking-tight">Welcome back, {user?.name || 'Student'}!</h1>
+                  <p className="text-muted-foreground">Here is a list of your current and past assignments.</p>
+                </div>
+            </div>
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                <SkeletonCard />
+                <SkeletonCard />
+                <SkeletonCard />
+            </div>
+        </div>
+    );
+  }
+
+  if (assignments.length === 0) {
+    return (
+        <div className="container mx-auto px-4 py-8 flex items-center justify-center" style={{minHeight: 'calc(100vh - 200px)'}}>
+            <div className="text-center">
+                <Inbox className="h-24 w-24 mx-auto text-muted-foreground/50" />
+                <h2 className="mt-6 text-2xl font-semibold font-headline">All Caught Up!</h2>
+                <p className="mt-2 text-muted-foreground">You have no pending assignments. Check back later!</p>
+            </div>
+        </div>
+    );
+  }
+
   return (
     <div className="container mx-auto px-4 py-8">
        <div className="flex flex-wrap items-center justify-between gap-4 mb-8">

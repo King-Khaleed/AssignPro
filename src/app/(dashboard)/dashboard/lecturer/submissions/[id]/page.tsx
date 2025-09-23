@@ -1,16 +1,16 @@
 'use client';
 
-import { getAssignmentById, submissions } from '@/lib/data';
+import { getAssignmentById, submissions as allSubmissions } from '@/lib/data';
 import { notFound } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
-import { ArrowLeft, Check, Download, Edit } from 'lucide-react';
+import { ArrowLeft, Check, Download, Edit, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useMemo } from 'react';
-
+import { useMemo, useState, useEffect } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
 
 type Props = {
   params: { id: string };
@@ -22,13 +22,30 @@ const statusStyles = {
 };
 
 export default function SubmissionsPage({ params }: Props) {
+  const [loading, setLoading] = useState(true);
   const assignment = useMemo(() => getAssignmentById(params.id), [params.id]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setLoading(false), 500); // Simulate loading
+    return () => clearTimeout(timer);
+  }, []);
   
   if (!assignment) {
     notFound();
   }
 
-  const assignmentSubmissions = submissions.filter((s) => s.assignmentId === params.id);
+  const assignmentSubmissions = allSubmissions.filter((s) => s.assignmentId === params.id);
+  
+  const SkeletonRow = () => (
+    <TableRow>
+      <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+      <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+      <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+      <TableCell><Skeleton className="h-6 w-28" /></TableCell>
+      <TableCell><Skeleton className="h-5 w-10" /></TableCell>
+      <TableCell className="text-right"><Skeleton className="h-9 w-24 ml-auto" /></TableCell>
+    </TableRow>
+  );
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -46,7 +63,7 @@ export default function SubmissionsPage({ params }: Props) {
           <h1 className="text-3xl font-bold font-headline tracking-tight">{assignment.title}</h1>
           <p className="text-muted-foreground">Submissions for {assignment.course}</p>
         </div>
-        <Button>
+        <Button disabled={assignmentSubmissions.length === 0}>
           <Download className="mr-2 h-4 w-4" />
           Download All
         </Button>
@@ -72,7 +89,12 @@ export default function SubmissionsPage({ params }: Props) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {assignmentSubmissions.length > 0 ? (
+              {loading ? (
+                <>
+                  <SkeletonRow />
+                  <SkeletonRow />
+                </>
+              ) : assignmentSubmissions.length > 0 ? (
                 assignmentSubmissions.map((submission) => (
                   <TableRow key={submission.id}>
                     <TableCell className="font-medium">{submission.studentName}</TableCell>
@@ -94,8 +116,12 @@ export default function SubmissionsPage({ params }: Props) {
                 ))
               ) : (
                 <TableRow>
-                    <TableCell colSpan={6} className="text-center h-24 text-muted-foreground">
-                        No submissions yet.
+                    <TableCell colSpan={6} className="h-48 text-center">
+                       <div className="flex flex-col items-center justify-center h-full">
+                            <AlertCircle className="h-12 w-12 text-muted-foreground/50 mb-4" />
+                            <h3 className="text-lg font-semibold">No submissions yet</h3>
+                            <p className="text-muted-foreground">Check back after the due date to see student submissions.</p>
+                       </div>
                     </TableCell>
                 </TableRow>
               )}
