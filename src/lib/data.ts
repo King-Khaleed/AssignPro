@@ -149,7 +149,7 @@ export const getSubmissionsForLecturerAssignments = async (lecturerId: string): 
         .in('assignment_id', assignmentIds);
 
     if (error) {
-        console.error("Error fetching submissions for lecturer:", error);
+        console.error("Error fetching submissions for lecturer:", error.message, error);
         return [];
     }
     return data;
@@ -167,7 +167,7 @@ export const getSubmissionsForAssignment = async (assignmentId: string): Promise
         .order('submitted_at', { ascending: true });
 
     if (error) {
-        console.error('Error fetching submissions for assignment:', error);
+        console.error('Error fetching submissions for assignment:', error.message, error);
         return [];
     }
     return data;
@@ -246,4 +246,3 @@ export async function getLecturerCourses(lecturerId: string): Promise<Course[]> 
     }
     return data;
 }
-
