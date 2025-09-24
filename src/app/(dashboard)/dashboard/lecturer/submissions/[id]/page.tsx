@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { getAssignmentById, getSubmissionsForAssignment, gradeSubmission } from '@/lib/data';
@@ -63,7 +64,7 @@ function GradeSubmissionDialog({ submission, onGrade }: { submission: Submission
         }
     };
 
-    const studentName = (submission.profiles as Profile)?.full_name || "this student";
+    const studentName = (submission.student as Profile)?.full_name || "this student";
 
     return (
         <Dialog>
@@ -135,7 +136,7 @@ export default function SubmissionsPage({ params }: Props) {
     
     const headers = ['Student Name', 'Submission Date', 'Status', 'Grade'];
     const dataToExport = assignmentSubmissions.map(sub => [
-        (sub.profiles as Profile)?.full_name || 'Unknown Student',
+        (sub.student as Profile)?.full_name || 'Unknown Student',
         new Date(sub.submitted_at).toLocaleString(),
         sub.status,
         sub.grade || 'N/A'
@@ -245,7 +246,7 @@ export default function SubmissionsPage({ params }: Props) {
               {assignmentSubmissions.length > 0 ? (
                 assignmentSubmissions.map((submission) => (
                   <TableRow key={submission.id}>
-                    <TableCell className="font-medium">{(submission.profiles as Profile)?.full_name || 'Unknown Student'}</TableCell>
+                    <TableCell className="font-medium">{submission.student?.full_name || 'Unknown Student'}</TableCell>
                     <TableCell>{new Date(submission.submitted_at).toLocaleDateString()}</TableCell>
                     <TableCell>
                       <Badge variant="outline" className={cn("text-xs", statusStyles[submission.status])}>

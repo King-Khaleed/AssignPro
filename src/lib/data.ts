@@ -153,42 +153,53 @@ export const updateAssignment = async (id: string, assignment: Partial<Omit<Assi
 export const getSubmissionsForLecturerAssignments = async (lecturerId: string): Promise<Submission[]> => {
     const { data, error } = await supabase
         .from('submissions')
-        .select('*, student:profiles!student_id(id, full_name, email)')
+        .select('*, student:profiles(id, full_name, email)')
         .in('assignment_id', (await supabase.from('assignments').select('id').eq('lecturer_id', lecturerId)).data?.map(a => a.id) || []);
 
     if (error) {
         console.error("Error fetching submissions for lecturer:", error.message, error);
         return [];
     }
-    return data;
+    return data as unknown as Submission[];
 }
 
-
 export const getSubmissionsForAssignment = async (assignmentId: string): Promise<Submission[]> => {
-    const { data, error } = await supabase
+    const { data: submissions, error: submissionsError } = await supabase
       .from('submissions')
-      .select(`
-        *,
-        profiles!submissions_student_id_fkey (
-          id,
-          full_name,
-          email,
-          registration_number
-        )
-      `)
+      .select(`*`)
       .eq('assignment_id', assignmentId)
       .order('submitted_at', { ascending: true });
   
-    if (error) {
-      console.error('Error fetching submissions for assignment:', error.message, error);
+    if (submissionsError) {
+      console.error('Error fetching submissions for assignment:', submissionsError.message);
       return [];
     }
+
+    if (!submissions) {
+        return [];
+    }
+
+    // For each submission, fetch the student's profile
+    const submissionsWithProfiles = await Promise.all(
+        submissions.map(async (submission) => {
+            const { data: profile, error: profileError } = await supabase
+                .from('profiles')
+                .select('*')
+                .eq('id', submission.student_id)
+                .single();
+            
+            if (profileError) {
+                console.error(`Error fetching profile for student ${submission.student_id}:`, profileError.message);
+                return { ...submission, student: null };
+            }
+
+            return { ...submission, student: profile };
+        })
+    );
   
-    console.log('Submissions data from DB:', data);
-    return data as Submission[];
+    return submissionsWithProfiles as Submission[];
   };
   
-
 
 export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitted_at' | 'file_url' | 'file_name' | 'file_size' | 'status' | 'student' | 'grade' | 'feedback' | 'graded_at' | 'graded_by' | 'plagiarism_score' >, file: File) => {
     
@@ -201,7 +212,7 @@ export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitt
         .single();
 
     if (checkError && checkError.code !== 'PGRST116') { // PGRST116: 'exact-one' rows not found
-        console.error('Error checking for existing submission:', checkError.message, checkError);
+        console.error('Error checking for existing submission:', checkError.message);
         return { data: null, error: new Error('Database error checking for existing submission.') };
     }
 
@@ -216,7 +227,7 @@ export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitt
         .upload(filePath, file, { upsert: true });
 
     if (uploadError) {
-        console.error('File Upload Error:', uploadError.message, uploadError);
+        console.error('File Upload Error:', uploadError.message);
         return { data: null, error: uploadError };
     }
 
@@ -248,7 +259,7 @@ export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitt
         .single();
 
     if (error) {
-        console.error('Database Insert Error:', error.message, error);
+        console.error('Database Insert Error:', error.message);
     }
     
     return { data, error };
@@ -318,7 +329,7 @@ export const getAllCourses = async (): Promise<(Course & { lecturer: Profile | n
         .from('courses')
         .select(`
             *,
-            lecturer:profiles!lecturer_id(full_name)
+            lecturer:profiles(full_name)
         `);
     if (error) {
         console.error("Error fetching all courses:", error);

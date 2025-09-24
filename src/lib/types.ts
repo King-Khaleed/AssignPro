@@ -1,4 +1,5 @@
 
+
 /**
  * @fileoverview This file contains all the core TypeScript types used throughout the AssignPro application.
  * Defining these types in a central location ensures data consistency and provides a single source of truth
@@ -35,11 +36,7 @@ export type Assignment = Omit<Database['public']['Tables']['assignments']['Row']
  */
 export type Submission = Database['public']['Tables']['submissions']['Row'] & {
   /** The expanded profile from the student_id foreign key join */
-  profiles?: {
-    id: string;
-    full_name: string;
-    email: string;
-    registration_number: string;
-  } | null;
+  student?: Profile | null;
 };
+
 
