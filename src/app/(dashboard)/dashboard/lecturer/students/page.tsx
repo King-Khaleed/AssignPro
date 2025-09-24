@@ -47,9 +47,6 @@ export default function StudentManagementPage() {
       <TableCell><Skeleton className="h-5 w-1/2" /></TableCell>
       <TableCell><Skeleton className="h-5 w-3/4" /></TableCell>
       <TableCell><Skeleton className="h-5 w-1/2" /></TableCell>
-      <TableCell className="text-right">
-        <Skeleton className="h-9 w-24" />
-      </TableCell>
     </TableRow>
   );
 
@@ -79,7 +76,7 @@ export default function StudentManagementPage() {
           <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
             <div>
               <CardTitle className="font-headline">Enrolled Students</CardTitle>
-              <CardDescription>A list of all students in your courses.</CardDescription>
+              <CardDescription>A list of all students enrolled in your courses.</CardDescription>
             </div>
             <div className="relative">
               <UserSearch className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -100,7 +97,6 @@ export default function StudentManagementPage() {
                 <TableHead>Registration No.</TableHead>
                 <TableHead>Email</TableHead>
                 <TableHead>Course</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -118,20 +114,14 @@ export default function StudentManagementPage() {
                     <TableCell>{student.registration_number}</TableCell>
                     <TableCell>{student.email}</TableCell>
                     <TableCell>{student.course.name}</TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="outline" size="sm">
-                        <Eye className="mr-2 h-4 w-4" />
-                        View Submissions
-                      </Button>
-                    </TableCell>
                   </TableRow>
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={5} className="h-24 text-center">
+                  <TableCell colSpan={4} className="h-24 text-center">
                     <p className="font-semibold mb-2">No students found.</p>
                     <p className="text-muted-foreground">
-                      {searchTerm ? "Try adjusting your search criteria." : "No students have submitted work for your assignments yet."}
+                      {searchTerm ? "Try adjusting your search criteria." : "No students have enrolled in your courses yet."}
                     </p>
                   </TableCell>
                 </TableRow>

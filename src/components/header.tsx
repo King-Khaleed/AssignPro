@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -7,6 +8,7 @@ import {
   User,
   PanelLeft,
   LayoutDashboard,
+  BookOpen,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -37,7 +39,25 @@ export function Header({ user }: { user: Profile }) {
   const { toast } = useToast();
   const [isMobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const isLecturerView = user?.role === 'lecturer';
+  const isLecturer = user?.role === 'lecturer';
+  const dashboardHref = isLecturer ? '/dashboard/lecturer' : '/dashboard';
+
+  const commonNavItems = [
+    { href: dashboardHref, label: 'Dashboard', icon: LayoutDashboard },
+  ];
+
+  const studentNavItems = [
+    ...commonNavItems,
+    { href: '/dashboard/browse-courses', label: 'Browse Courses', icon: BookOpen },
+    { href: '/dashboard/profile', label: 'Profile', icon: User },
+  ];
+  
+  const lecturerNavItems = [
+    ...commonNavItems,
+    { href: '/dashboard/profile', label: 'Profile', icon: User },
+  ];
+
+  const navItems = isLecturer ? lecturerNavItems : studentNavItems;
 
   const handleLogout = async () => {
     const { error } = await supabase.auth.signOut();
@@ -49,13 +69,6 @@ export function Header({ user }: { user: Profile }) {
     }
   };
 
-  const dashboardHref = isLecturerView ? '/dashboard/lecturer' : '/dashboard';
-
-  const navItems = [
-    { href: dashboardHref, label: 'Dashboard' },
-    { href: '/dashboard/profile', label: 'Profile' },
-  ];
-
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b bg-background/80 backdrop-blur-sm px-4 md:px-6">
       <nav className="hidden flex-col gap-6 text-lg font-medium md:flex md:flex-row md:items-center md:gap-5 md:text-sm lg:gap-6">
@@ -65,7 +78,7 @@ export function Header({ user }: { user: Profile }) {
         </Link>
         {navItems.map((item) => (
            <Link
-            key={item.href}
+            key={item.label}
             href={item.href}
             className={cn("transition-colors hover:text-foreground", pathname === item.href ? "text-foreground" : "text-muted-foreground")}
           >
@@ -82,17 +95,17 @@ export function Header({ user }: { user: Profile }) {
         </SheetTrigger>
         <SheetContent side="left">
           <nav className="grid gap-6 text-lg font-medium">
-            <Link href={dashboardHref} className="flex items-center gap-2 text-lg font-semibold text-primary">
+            <Link href={dashboardHref} className="flex items-center gap-2 text-lg font-semibold text-primary mb-4">
               <Book className="h-6 w-6" />
-              <span className="sr-only">AssignPro</span>
+              <span>AssignPro</span>
             </Link>
              {navItems.map((item) => (
-                <SheetClose asChild key={item.href}>
+                <SheetClose asChild key={item.label}>
                     <Link
                     href={item.href}
                     className={cn("flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary", pathname.startsWith(item.href) ? "bg-muted text-primary" : "text-muted-foreground")}
                     >
-                    <LayoutDashboard className="h-4 w-4" />
+                    <item.icon className="h-4 w-4" />
                     {item.label}
                     </Link>
                 </SheetClose>

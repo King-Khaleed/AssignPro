@@ -1,3 +1,4 @@
+
 /**
  * @fileoverview This file contains all the core TypeScript types used throughout the AssignPro application.
  * Defining these types in a central location ensures data consistency and provides a single source of truth
@@ -11,6 +12,7 @@ import type { Database } from './types_db';
  */
 export type Profile = Database['public']['Tables']['profiles']['Row'];
 export type Course = Database['public']['Tables']['courses']['Row'];
+export type CourseEnrollment = Database['public']['Tables']['course_enrollments']['Row'];
 
 /**
  * Represents a single assignment in the system.

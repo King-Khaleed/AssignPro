@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -106,7 +107,10 @@ export default function DashboardPage() {
             <div className="text-center">
                 <Inbox className="h-24 w-24 mx-auto text-muted-foreground/50" />
                 <h2 className="mt-6 text-2xl font-semibold font-headline">All Caught Up!</h2>
-                <p className="mt-2 text-muted-foreground">You have no pending assignments. Check back later!</p>
+                <p className="mt-2 text-muted-foreground">You haven't enrolled in any courses with assignments yet.</p>
+                 <Button asChild className="mt-4">
+                  <Link href="/dashboard/browse-courses">Browse Courses</Link>
+                </Button>
             </div>
         </div>
     );

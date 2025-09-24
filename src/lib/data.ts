@@ -1,5 +1,6 @@
+
 import { supabase } from './supabase';
-import type { Assignment, Submission, Course, Profile } from './types';
+import type { Assignment, Submission, Course, Profile, CourseEnrollment } from './types';
 import { differenceInDays, isBefore } from 'date-fns';
 
 // --- Helper Functions ---
@@ -25,12 +26,25 @@ export const getAssignments = async (): Promise<Assignment[]> => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return [];
 
+    // Get the courses the student is enrolled in
+    const { data: enrollments, error: enrollmentsError } = await supabase
+        .from('course_enrollments')
+        .select('course_id')
+        .eq('student_id', user.id);
+    
+    if (enrollmentsError || !enrollments || enrollments.length === 0) {
+        return []; // No assignments if not enrolled in any courses
+    }
+    
+    const courseIds = enrollments.map(e => e.course_id);
+
     const { data: assignments, error: assignmentsError } = await supabase
         .from('assignments')
         .select(`
             *,
             course:courses(*)
-        `);
+        `)
+        .in('course_id', courseIds);
 
     const { data: submissions, error: submissionsError } = await supabase
         .from('submissions')
@@ -268,6 +282,41 @@ export async function getStudentsForLecturer(lecturerId: string): Promise<(Profi
     return Array.from(studentMap.values());
 }
 
+export const getAllCourses = async (): Promise<(Course & { lecturer: Profile | null })[]> => {
+    const { data, error } = await supabase
+        .from('courses')
+        .select(`
+            *,
+            lecturer:profiles!lecturer_id(full_name)
+        `);
+    if (error) {
+        console.error("Error fetching all courses:", error);
+        return [];
+    }
+    return data;
+}
+
+export const getStudentEnrollments = async (studentId: string): Promise<CourseEnrollment[]> => {
+    const { data, error } = await supabase
+        .from('course_enrollments')
+        .select('*')
+        .eq('student_id', studentId);
+    if (error) {
+        console.error("Error fetching student enrollments:", error);
+        return [];
+    }
+    return data;
+}
+
+export const enrollInCourse = async (studentId: string, courseId: string) => {
+    const { data, error } = await supabase
+        .from('course_enrollments')
+        .insert({ student_id: studentId, course_id: courseId })
+        .select()
+        .single();
+    
+    return { data, error };
+}
 
 export async function getLecturerCourses(lecturerId: string): Promise<Course[]> {
     const { data, error } = await supabase
