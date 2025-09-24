@@ -116,6 +116,9 @@ export default function SubmissionsPage({ params }: Props) {
       getAssignmentById(id),
       getSubmissionsForAssignment(id)
     ]);
+
+    console.log('Submissions data from DB:', submissionsData);
+    
     setAssignment(assignmentData);
     setAssignmentSubmissions(submissionsData);
     setLoading(false);
@@ -222,7 +225,7 @@ export default function SubmissionsPage({ params }: Props) {
               {assignmentSubmissions.length > 0 ? (
                 assignmentSubmissions.map((submission) => (
                   <TableRow key={submission.id}>
-                    <TableCell className="font-medium">{(submission.student as Profile)?.full_name || 'Unknown Student'}</TableCell>
+                    <TableCell className="font-medium">{(submission.profiles as Profile)?.full_name || 'Unknown Student'}</TableCell>
                     <TableCell>{new Date(submission.submitted_at).toLocaleDateString()}</TableCell>
                     <TableCell>
                       <Badge variant="outline" className={cn("text-xs", statusStyles[submission.status])}>

@@ -169,7 +169,7 @@ export const getSubmissionsForAssignment = async (assignmentId: string): Promise
         .from('submissions')
         .select(`
             *,
-            student:profiles!student_id(full_name)
+            profiles:student_id(full_name)
         `)
         .eq('assignment_id', assignmentId)
         .order('submitted_at', { ascending: true });

@@ -36,4 +36,6 @@ export type Assignment = Omit<Database['public']['Tables']['assignments']['Row']
 export type Submission = Omit<Database['public']['Tables']['submissions']['Row'], 'student_id'> & {
   /** The full profile object of the student, expanded from the student_id foreign key. */
   student: Profile | { [key: string]: unknown };
+  /** The expanded profile from a join, may not be aliased as `student`. */
+  profiles: Partial<Profile> | null;
 };
