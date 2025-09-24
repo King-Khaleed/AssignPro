@@ -353,4 +353,3 @@ export async function getLecturerCourses(lecturerId: string): Promise<Course[]> 
     }
     return data;
 }
-
