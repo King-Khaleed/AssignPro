@@ -178,6 +178,7 @@ export const getSubmissionsForAssignment = async (assignmentId: string): Promise
         console.error('Error fetching submissions for assignment:', error.message, error);
         return [];
     }
+    console.log('Submissions data from DB:', data);
     return data;
 }
 
