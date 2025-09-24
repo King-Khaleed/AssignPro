@@ -185,9 +185,11 @@ export default function LecturerDashboard() {
                             View
                           </Link>
                         </Button>
-                        <Button variant="secondary" size="sm">
-                          <Edit className="mr-2 h-4 w-4" />
-                          Edit
+                        <Button variant="secondary" size="sm" asChild>
+                          <Link href={`/dashboard/lecturer/edit/${assignment.id}`}>
+                            <Edit className="mr-2 h-4 w-4" />
+                            Edit
+                          </Link>
                         </Button>
                       </div>
                     </TableCell>

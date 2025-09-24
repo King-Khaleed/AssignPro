@@ -1,6 +1,3 @@
-
-
-
 import { supabase } from './supabase';
 import type { Assignment, Submission, Course, Profile } from './types';
 import { differenceInDays, isBefore } from 'date-fns';
@@ -125,6 +122,17 @@ export const addAssignment = async (assignment: Omit<Assignment, 'id' | 'created
     return { data, error };
 };
 
+export const updateAssignment = async (id: string, assignment: Partial<Omit<Assignment, 'id' | 'created_at' | 'updated_at' | 'status' | 'course'>>) => {
+    const { data, error } = await supabase
+        .from('assignments')
+        .update(assignment)
+        .eq('id', id)
+        .select()
+        .single();
+    
+    return { data, error };
+};
+
 
 // --- Submission Functions ---
 
@@ -137,7 +145,7 @@ export const getSubmissionsForLecturerAssignments = async (lecturerId: string): 
 
     if (assignmentsError || !assignments || assignments.length === 0) {
         if (assignmentsError) {
-            console.error("Error fetching lecturer's assignments for submission check:", assignmentsError);
+            console.error("Error fetching lecturer's assignments for submission check:", assignmentsError.message, assignmentsError);
         }
         return [];
     }
