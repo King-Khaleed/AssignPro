@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, MessageSquare } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { Assignment } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -43,7 +43,7 @@ const FeedbackPageSkeleton = () => (
 );
 
 export default function FeedbackPage({ params }: Props) {
-  const { id } = params;
+  const { id } = React.use(params);
   const [assignment, setAssignment] = useState<Assignment | null>(null);
   const [loading, setLoading] = useState(true);
 
