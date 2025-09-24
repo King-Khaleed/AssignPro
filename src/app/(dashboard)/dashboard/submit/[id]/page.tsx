@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -23,7 +24,7 @@ type Props = {
 };
 
 export default function SubmitAssignmentPage({ params }: Props) {
-  const { id } = params;
+  const { id } = React.use(params);
   const { user } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
