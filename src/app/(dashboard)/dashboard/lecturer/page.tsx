@@ -2,23 +2,27 @@
 
 import Link from 'next/link';
 import { getAssignmentsByLecturer, getSubmissionsForLecturerAssignments } from '@/lib/data';
-import type { Assignment, Submission } from '@/lib/types';
+import type { Assignment, Submission, Profile } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { FilePlus, Users, BarChart2, Eye, Edit, Download, Search } from 'lucide-react';
+import { FilePlus, Users, BarChart2, Eye, Edit, Download, Search, Loader2 } from 'lucide-react';
 import { useMemo, useState, useEffect } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/use-auth.tsx';
+import { exportToCSV } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
 
 export default function LecturerDashboard() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [allAssignments, setAllAssignments] = useState<Assignment[]>([]);
   const [allSubmissions, setAllSubmissions] = useState<Submission[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [isDownloading, setIsDownloading] = useState<null | 'submissions' | 'grades'>(null);
 
   useEffect(() => {
     async function loadData() {
@@ -49,6 +53,48 @@ export default function LecturerDashboard() {
 
   const getGradedCount = (assignmentId: string) => {
      return allSubmissions.filter(s => s.assignment_id === assignmentId && s.status === 'graded').length;
+  }
+  
+  const handleDownloadSubmissions = async () => {
+    setIsDownloading('submissions');
+    
+    const headers = ['Assignment Title', 'Course', 'Student Name', 'Submission Date', 'Status'];
+    const dataToExport = allSubmissions.map(sub => {
+        const assignment = allAssignments.find(a => a.id === sub.assignment_id);
+        return [
+            assignment?.title || 'N/A',
+            (assignment?.course as {name: string})?.name || 'N/A',
+            (sub.student as Profile)?.full_name || 'N/A',
+            new Date(sub.submitted_at).toLocaleString(),
+            sub.status
+        ];
+    });
+
+    exportToCSV(headers, dataToExport, 'all-submissions.csv');
+    toast({ title: 'Submissions Exported', description: 'The submissions CSV file has been downloaded.' });
+    setIsDownloading(null);
+  };
+
+  const handleDownloadGrades = async () => {
+    setIsDownloading('grades');
+    const gradedSubmissions = allSubmissions.filter(sub => sub.status === 'graded');
+
+    const headers = ['Assignment Title', 'Course', 'Student Name', 'Grade', 'Graded Date', 'Feedback'];
+    const dataToExport = gradedSubmissions.map(sub => {
+        const assignment = allAssignments.find(a => a.id === sub.assignment_id);
+        return [
+            assignment?.title || 'N/A',
+            (assignment?.course as {name: string})?.name || 'N/A',
+            (sub.student as Profile)?.full_name || 'N/A',
+            sub.grade,
+            sub.graded_at ? new Date(sub.graded_at).toLocaleString() : 'N/A',
+            sub.feedback || '',
+        ];
+    });
+    
+    exportToCSV(headers, dataToExport, 'all-grades.csv');
+    toast({ title: 'Grades Exported', description: 'The grades CSV file has been downloaded.' });
+    setIsDownloading(null);
   }
   
   const SkeletonRow = () => (
@@ -129,8 +175,18 @@ export default function LecturerDashboard() {
           <CardContent>
              <p className="text-sm text-muted-foreground mb-4">Download all submissions or grades for your records.</p>
             <div className="flex gap-2">
-              <Button variant="secondary" className="w-full">Submissions</Button>
-              <Button variant="secondary" className="w-full">Grades</Button>
+              <Button variant="secondary" className="w-full" onClick={handleDownloadSubmissions} disabled={isDownloading !== null || loading}>
+                {isDownloading === 'submissions' ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin"/>
+                ) : null}
+                Submissions
+              </Button>
+              <Button variant="secondary" className="w-full" onClick={handleDownloadGrades} disabled={isDownloading !== null || loading}>
+                 {isDownloading === 'grades' ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin"/>
+                ) : null}
+                Grades
+              </Button>
             </div>
           </CardContent>
         </Card>
