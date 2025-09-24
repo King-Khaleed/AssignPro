@@ -137,25 +137,10 @@ export const updateAssignment = async (id: string, assignment: Partial<Omit<Assi
 // --- Submission Functions ---
 
 export const getSubmissionsForLecturerAssignments = async (lecturerId: string): Promise<Submission[]> => {
-    // If lecturer has no assignments, return empty array to prevent query error
-    const { data: assignments, error: assignmentsError } = await supabase
-        .from('assignments')
-        .select('id')
-        .eq('lecturer_id', lecturerId);
-
-    if (assignmentsError || !assignments || assignments.length === 0) {
-        if (assignmentsError) {
-            console.error("Error fetching lecturer's assignments for submission check:", assignmentsError.message, assignmentsError);
-        }
-        return [];
-    }
-
-    const assignmentIds = assignments.map(a => a.id);
-
     const { data, error } = await supabase
         .from('submissions')
-        .select('*, student:profiles!student_id(id, full_name)')
-        .in('assignment_id', assignmentIds);
+        .select('*, student:profiles!student_id(id, full_name, email)')
+        .in('assignment_id', (await supabase.from('assignments').select('id').eq('lecturer_id', lecturerId)).data?.map(a => a.id) || []);
 
     if (error) {
         console.error("Error fetching submissions for lecturer:", error.message, error);
@@ -241,7 +226,48 @@ export const gradeSubmission = async ({ submissionId, grade, feedback, lecturerI
     return { data, error };
 }
 
-// --- Course Functions ---
+// --- Student & Course Functions ---
+
+export async function getStudentsForLecturer(lecturerId: string): Promise<(Profile & { course: Course })[]> {
+    const { data, error } = await supabase.rpc('get_students_for_lecturer', { lecturer_id_param: lecturerId });
+
+    if (error) {
+        console.error("Error fetching students for lecturer:", error);
+        return [];
+    }
+
+    // Process the flat data into a structured format
+    const studentMap = new Map<string, Profile & { course: Course }>();
+    
+    // The RPC returns a list of objects with student and course info
+    // We can use this directly.
+    data.forEach((row: any) => {
+        // Since a student can be in multiple courses, we might have multiple rows per student.
+        // For this simple view, we just need one entry per student per course.
+        const studentWithCourse = {
+            id: row.student_id,
+            email: row.student_email,
+            full_name: row.student_name,
+            registration_number: row.student_reg_number,
+            role: 'student',
+            avatar_url: null,
+            created_at: row.student_created_at,
+            course: {
+                id: row.course_id,
+                name: row.course_name,
+                code: row.course_code,
+                lecturer_id: row.lecturer_id,
+                created_at: row.course_created_at,
+                updated_at: row.course_created_at,
+            }
+        };
+        // Use a composite key to ensure uniqueness per student-course pair
+        studentMap.set(`${row.student_id}-${row.course_id}`, studentWithCourse as (Profile & { course: Course }));
+    });
+
+    return Array.from(studentMap.values());
+}
+
 
 export async function getLecturerCourses(lecturerId: string): Promise<Course[]> {
     const { data, error } = await supabase

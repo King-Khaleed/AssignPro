@@ -114,7 +114,9 @@ export default function LecturerDashboard() {
           </CardHeader>
           <CardContent>
             <p className="text-sm text-muted-foreground mb-4">View and manage student information for your course.</p>
-            <Button variant="outline" className="w-full">Manage Students</Button>
+            <Button variant="outline" className="w-full" asChild>
+              <Link href="/dashboard/lecturer/students">Manage Students</Link>
+            </Button>
           </CardContent>
         </Card>
          <Card>
