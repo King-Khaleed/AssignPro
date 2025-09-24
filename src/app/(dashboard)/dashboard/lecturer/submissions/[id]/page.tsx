@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { ArrowLeft, Check, Download, Edit, AlertCircle, Loader2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, exportToCSV } from '@/lib/utils';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
@@ -106,18 +106,18 @@ function GradeSubmissionDialog({ submission, onGrade }: { submission: Submission
 
 export default function SubmissionsPage({ params }: Props) {
   const { id } = React.use(params);
+  const { toast } = useToast();
   const [loading, setLoading] = useState(true);
+  const [isDownloading, setIsDownloading] = useState(false);
   const [assignment, setAssignment] = useState<Assignment | null>(null);
   const [assignmentSubmissions, setAssignmentSubmissions] = useState<Submission[]>([]);
 
   const loadData = useCallback(async () => {
-    setLoading(true);
+    // No need to set loading to true here, will be handled by initial load
     const [assignmentData, submissionsData] = await Promise.all([
       getAssignmentById(id),
       getSubmissionsForAssignment(id)
     ]);
-
-    console.log('Submissions data from DB:', submissionsData);
     
     setAssignment(assignmentData);
     setAssignmentSubmissions(submissionsData);
@@ -125,9 +125,29 @@ export default function SubmissionsPage({ params }: Props) {
   }, [id]);
 
   useEffect(() => {
+    setLoading(true);
     loadData();
   }, [loadData]);
   
+  const handleDownloadAll = () => {
+    if (!assignment) return;
+    setIsDownloading(true);
+    
+    const headers = ['Student Name', 'Submission Date', 'Status', 'Grade'];
+    const dataToExport = assignmentSubmissions.map(sub => [
+        (sub.profiles as Profile)?.full_name || 'Unknown Student',
+        new Date(sub.submitted_at).toLocaleString(),
+        sub.status,
+        sub.grade || 'N/A'
+    ]);
+
+    const filename = `${assignment.title.replace(/ /g, '_')}_submissions.csv`;
+    exportToCSV(headers, dataToExport, filename);
+    
+    toast({ title: 'Submissions Exported', description: `All submissions for "${assignment.title}" have been downloaded.` });
+    setIsDownloading(false);
+  }
+
   const SkeletonRow = () => (
     <TableRow>
       <TableCell><Skeleton className="h-5 w-24" /></TableCell>
@@ -196,8 +216,8 @@ export default function SubmissionsPage({ params }: Props) {
           <h1 className="text-3xl font-bold font-headline tracking-tight">{assignment.title}</h1>
           <p className="text-muted-foreground">Submissions for {(assignment.course as {name: string}).name}</p>
         </div>
-        <Button disabled={assignmentSubmissions.length === 0}>
-          <Download className="mr-2 h-4 w-4" />
+        <Button onClick={handleDownloadAll} disabled={assignmentSubmissions.length === 0 || isDownloading}>
+          {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
           Download All
         </Button>
       </div>
@@ -263,3 +283,5 @@ export default function SubmissionsPage({ params }: Props) {
     </div>
   );
 }
+
+    
