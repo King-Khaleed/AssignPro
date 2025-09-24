@@ -7,7 +7,7 @@ import { notFound, useRouter } from 'next/navigation';
 import { PlagiarismChecker } from '@/components/plagiarism-checker';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { UploadCloud, File, X, Loader2, ArrowLeft } from 'lucide-react';
+import { UploadCloud, File, X, Loader2, ArrowLeft, AlertCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
@@ -152,6 +152,8 @@ export default function SubmitAssignmentPage({ params }: Props) {
         }
     }, 500);
   };
+  
+  const isSubmitted = assignment.status === 'Submitted' || assignment.status === 'Graded';
 
   return (
     <div className="container mx-auto px-4 py-8 space-y-8">
@@ -184,59 +186,69 @@ export default function SubmitAssignmentPage({ params }: Props) {
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                    <div 
-                        className="relative border-2 border-dashed border-muted-foreground/50 rounded-lg p-8 text-center hover:bg-muted transition-colors"
-                        onDragOver={handleDragOver}
-                        onDrop={handleDrop}
-                    >
-                        {file ? (
-                             <div className="flex flex-col items-center gap-2 text-foreground">
-                                <File className="h-10 w-10" />
-                                <span className="text-sm font-medium">{file.name}</span>
-                                <span className="text-xs text-muted-foreground">{(file.size / 1024).toFixed(2)} KB</span>
-                                 <Button variant="ghost" size="sm" className="absolute top-2 right-2 h-7 w-7 p-0" onClick={() => setFile(null)}>
-                                    <X className="h-4 w-4" />
-                                </Button>
-                            </div>
-                        ) : (
-                            <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                                <UploadCloud className="h-10 w-10" />
-                                <p className="font-semibold">Drag & drop your file here</p>
-                                <p className="text-xs">or</p>
-                                <Button type="button" variant="outline" size="sm" onClick={() => document.getElementById('assignment-file')?.click()}>
-                                    Browse File
-                                </Button>
-                                <input id="assignment-file" type="file" className="hidden" onChange={(e) => handleFileChange(e.target.files)} accept={ALLOWED_FILE_TYPES.join(',')} />
-                            </div>
-                        )}
-                    </div>
-                    {isUploading && (
-                        <div className="space-y-2">
-                            <Progress value={uploadProgress} className="w-full" />
-                            <p className="text-sm text-center text-muted-foreground">Uploading... {Math.round(uploadProgress)}%</p>
+                    {isSubmitted ? (
+                        <div className="flex flex-col items-center justify-center text-center p-8 border-2 border-dashed border-green-500 bg-green-50 rounded-lg">
+                           <File className="h-10 w-10 text-green-600 mb-2" />
+                           <p className="font-semibold text-green-800">You have already submitted this assignment.</p>
+                           <p className="text-sm text-green-700">No further action is needed.</p>
                         </div>
+                    ) : (
+                        <>
+                            <div 
+                                className="relative border-2 border-dashed border-muted-foreground/50 rounded-lg p-8 text-center hover:bg-muted transition-colors"
+                                onDragOver={handleDragOver}
+                                onDrop={handleDrop}
+                            >
+                                {file ? (
+                                    <div className="flex flex-col items-center gap-2 text-foreground">
+                                        <File className="h-10 w-10" />
+                                        <span className="text-sm font-medium">{file.name}</span>
+                                        <span className="text-xs text-muted-foreground">{(file.size / 1024).toFixed(2)} KB</span>
+                                        <Button variant="ghost" size="sm" className="absolute top-2 right-2 h-7 w-7 p-0" onClick={() => setFile(null)}>
+                                            <X className="h-4 w-4" />
+                                        </Button>
+                                    </div>
+                                ) : (
+                                    <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                                        <UploadCloud className="h-10 w-10" />
+                                        <p className="font-semibold">Drag & drop your file here</p>
+                                        <p className="text-xs">or</p>
+                                        <Button type="button" variant="outline" size="sm" onClick={() => document.getElementById('assignment-file')?.click()}>
+                                            Browse File
+                                        </Button>
+                                        <input id="assignment-file" type="file" className="hidden" onChange={(e) => handleFileChange(e.target.files)} accept={ALLOWED_FILE_TYPES.join(',')} />
+                                    </div>
+                                )}
+                            </div>
+                            {isUploading && (
+                                <div className="space-y-2">
+                                    <Progress value={uploadProgress} className="w-full" />
+                                    <p className="text-sm text-center text-muted-foreground">Uploading... {Math.round(uploadProgress)}%</p>
+                                </div>
+                            )}
+                            
+                            <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                                <Button className="w-full" disabled={!file || isUploading || isSubmitted}>
+                                {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <File className="mr-2 h-4 w-4"/>}
+                                Submit Assignment
+                                </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                                <AlertDialogHeader>
+                                <AlertDialogTitle>Confirm Submission</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    Are you sure you want to submit this assignment? You won't be able to make changes after submission.
+                                </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction onClick={handleSubmit}>Confirm & Submit</AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                            </AlertDialog>
+                        </>
                     )}
-                    
-                     <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                         <Button className="w-full" disabled={!file || isUploading}>
-                          {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <File className="mr-2 h-4 w-4"/>}
-                          Submit Assignment
-                        </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Confirm Submission</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            Are you sure you want to submit this assignment? You won't be able to make changes after submission.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction onClick={handleSubmit}>Confirm & Submit</AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
                 </CardContent>
             </Card>
 

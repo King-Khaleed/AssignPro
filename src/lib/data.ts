@@ -184,27 +184,46 @@ export const getSubmissionsForAssignment = async (assignmentId: string): Promise
 
 export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitted_at' | 'file_url' | 'file_name' | 'file_size' | 'status' | 'student' | 'grade' | 'feedback' | 'graded_at' | 'graded_by' | 'plagiarism_score' >, file: File) => {
     
-    // 1. Upload the file to Supabase Storage
+    // 1. Check if a submission already exists for this student and assignment
+    const { data: existingSubmission, error: checkError } = await supabase
+        .from('submissions')
+        .select('id')
+        .eq('assignment_id', submission.assignment_id)
+        .eq('student_id', submission.student_id)
+        .single();
+
+    if (checkError && checkError.code !== 'PGRST116') { // PGRST116: 'exact-one' rows not found
+        console.error('Error checking for existing submission:', checkError.message, checkError);
+        return { data: null, error: new Error('Database error checking for existing submission.') };
+    }
+
+    if (existingSubmission) {
+        return { data: null, error: new Error('You have already submitted this assignment. You cannot submit again.') };
+    }
+
+    // 2. Upload the file to Supabase Storage
     const filePath = `${submission.student_id}/${submission.assignment_id}/${file.name}`;
     const { error: uploadError } = await supabase.storage
         .from('submissions')
         .upload(filePath, file, { upsert: true });
 
     if (uploadError) {
+        console.error('File Upload Error:', uploadError.message, uploadError);
         return { data: null, error: uploadError };
     }
 
-    // 2. Get the public URL of the uploaded file
+    // 3. Get the public URL of the uploaded file
     const { data: { publicUrl } } = supabase.storage
         .from('submissions')
         .getPublicUrl(filePath);
 
     if (!publicUrl) {
         const urlError = new Error('Could not get public URL for the uploaded file.');
+        console.error(urlError.message);
         return { data: null, error: urlError };
     }
 
-    // 3. Create the submission record in the database
+    // 4. Create the submission record in the database
     const submissionData = {
         ...submission,
         file_url: publicUrl,
@@ -216,9 +235,13 @@ export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitt
     
     const { data, error } = await supabase
         .from('submissions')
-        .upsert(submissionData, { onConflict: 'assignment_id, student_id' })
+        .insert(submissionData)
         .select()
         .single();
+
+    if (error) {
+        console.error('Database Insert Error:', error.message, error);
+    }
     
     return { data, error };
 };
@@ -330,3 +353,4 @@ export async function getLecturerCourses(lecturerId: string): Promise<Course[]> 
     }
     return data;
 }
+
