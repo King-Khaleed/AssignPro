@@ -151,17 +151,34 @@ export const updateAssignment = async (id: string, assignment: Partial<Omit<Assi
 // --- Submission Functions ---
 
 export const getSubmissionsForLecturerAssignments = async (lecturerId: string): Promise<Submission[]> => {
+    const { data: assignmentsForLecturer, error: assignmentsError } = await supabase
+      .from('assignments')
+      .select('id')
+      .eq('lecturer_id', lecturerId);
+  
+    if (assignmentsError || !assignmentsForLecturer) {
+      console.error('Error fetching lecturer assignments for submissions:', assignmentsError);
+      return [];
+    }
+  
+    const assignmentIds = assignmentsForLecturer.map(a => a.id);
+  
+    if (assignmentIds.length === 0) {
+      return [];
+    }
+  
     const { data, error } = await supabase
-        .from('submissions')
-        .select('*, student:profiles(id, full_name, email)')
-        .in('assignment_id', (await supabase.from('assignments').select('id').eq('lecturer_id', lecturerId)).data?.map(a => a.id) || []);
-
+      .from('submissions')
+      .select('*, student:profiles(id, full_name, email)')
+      .in('assignment_id', assignmentIds);
+  
     if (error) {
-        console.error("Error fetching submissions for lecturer:", error.message, error);
-        return [];
+      console.error("Error fetching submissions for lecturer:", error.message, error);
+      return [];
     }
     return data as unknown as Submission[];
-}
+  };
+  
 
 export const getSubmissionsForAssignment = async (assignmentId: string): Promise<Submission[]> => {
     const { data: submissions, error: submissionsError } = await supabase
@@ -372,3 +389,5 @@ export async function getLecturerCourses(lecturerId: string): Promise<Course[]> 
     }
     return data;
 }
+
+    
