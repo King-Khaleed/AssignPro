@@ -63,7 +63,7 @@ function GradeSubmissionDialog({ submission, onGrade }: { submission: Submission
         }
     };
 
-    const studentName = (submission.student as Profile)?.full_name || "this student";
+    const studentName = (submission.profiles as Profile)?.full_name || "this student";
 
     return (
         <Dialog>

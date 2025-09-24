@@ -33,9 +33,13 @@ export type Assignment = Omit<Database['public']['Tables']['assignments']['Row']
  * Represents a student's submission for a specific assignment.
  * It links a student to an assignment and includes details about the submission itself.
  */
-export type Submission = Omit<Database['public']['Tables']['submissions']['Row'], 'student_id'> & {
-  /** The full profile object of the student, expanded from the student_id foreign key. */
-  student: Profile | { [key: string]: unknown };
-  /** The expanded profile from a join, may not be aliased as `student`. */
-  profiles: Partial<Profile> | null;
+export type Submission = Database['public']['Tables']['submissions']['Row'] & {
+  /** The expanded profile from the student_id foreign key join */
+  profiles?: {
+    id: string;
+    full_name: string;
+    email: string;
+    registration_number: string;
+  } | null;
 };
+

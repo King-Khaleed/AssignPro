@@ -166,21 +166,28 @@ export const getSubmissionsForLecturerAssignments = async (lecturerId: string): 
 
 export const getSubmissionsForAssignment = async (assignmentId: string): Promise<Submission[]> => {
     const { data, error } = await supabase
-        .from('submissions')
-        .select(`
-            *,
-            profiles:student_id(full_name)
-        `)
-        .eq('assignment_id', assignmentId)
-        .order('submitted_at', { ascending: true });
-
+      .from('submissions')
+      .select(`
+        *,
+        profiles!submissions_student_id_fkey (
+          id,
+          full_name,
+          email,
+          registration_number
+        )
+      `)
+      .eq('assignment_id', assignmentId)
+      .order('submitted_at', { ascending: true });
+  
     if (error) {
-        console.error('Error fetching submissions for assignment:', error.message, error);
-        return [];
+      console.error('Error fetching submissions for assignment:', error.message, error);
+      return [];
     }
+  
     console.log('Submissions data from DB:', data);
-    return data;
-}
+    return data as Submission[];
+  };
+  
 
 
 export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitted_at' | 'file_url' | 'file_name' | 'file_size' | 'status' | 'student' | 'grade' | 'feedback' | 'graded_at' | 'graded_by' | 'plagiarism_score' >, file: File) => {
