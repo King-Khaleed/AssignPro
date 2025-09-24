@@ -62,6 +62,8 @@ function GradeSubmissionDialog({ submission, onGrade }: { submission: Submission
         }
     };
 
+    const studentName = (submission.student as Profile)?.full_name || "this student";
+
     return (
         <Dialog>
             <DialogTrigger asChild>
@@ -74,7 +76,7 @@ function GradeSubmissionDialog({ submission, onGrade }: { submission: Submission
                 <DialogHeader>
                     <DialogTitle>Grade Submission</DialogTitle>
                     <DialogDescription>
-                        Provide a grade and feedback for {(submission.student as Profile).full_name}.
+                        Provide a grade and feedback for {studentName}.
                     </DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-4 py-4">
@@ -219,7 +221,7 @@ export default function SubmissionsPage({ params }: Props) {
               {assignmentSubmissions.length > 0 ? (
                 assignmentSubmissions.map((submission) => (
                   <TableRow key={submission.id}>
-                    <TableCell className="font-medium">{(submission.student as Profile).full_name}</TableCell>
+                    <TableCell className="font-medium">{(submission.student as Profile)?.full_name || 'Unknown Student'}</TableCell>
                     <TableCell>{new Date(submission.submitted_at).toLocaleDateString()}</TableCell>
                     <TableCell>
                       <Badge variant="outline" className={cn("text-xs", statusStyles[submission.status])}>
