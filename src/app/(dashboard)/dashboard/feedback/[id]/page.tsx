@@ -1,3 +1,4 @@
+
 'use client';
 
 import { getAssignmentById } from '@/lib/data';
@@ -6,18 +7,67 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, MessageSquare } from 'lucide-react';
 import Link from 'next/link';
-import { useMemo } from 'react';
+import { useEffect, useState } from 'react';
+import type { Assignment } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
 
 type Props = {
   params: { id: string };
 };
 
+const FeedbackPageSkeleton = () => (
+    <div className="container mx-auto px-4 py-8">
+        <Skeleton className="h-9 w-44 mb-6" />
+        <div className="max-w-4xl mx-auto space-y-8">
+            <Card>
+                <CardHeader>
+                    <Skeleton className="h-8 w-3/4 mb-2" />
+                    <Skeleton className="h-4 w-1/4" />
+                </CardHeader>
+                <CardContent>
+                    <Skeleton className="h-12 w-24" />
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader>
+                    <Skeleton className="h-7 w-48" />
+                </CardHeader>
+                <CardContent className="space-y-3">
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-2/3" />
+                </CardContent>
+            </Card>
+        </div>
+    </div>
+);
+
 export default function FeedbackPage({ params }: Props) {
   const { id } = params;
-  const assignment = useMemo(() => getAssignmentById(id), [id]);
+  const [assignment, setAssignment] = useState<Assignment | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  if (!assignment || assignment.status !== 'Graded') {
-    // Or show a message that feedback is not available yet
+  useEffect(() => {
+    async function loadData() {
+        setLoading(true);
+        const data = await getAssignmentById(id);
+        if (data && data.status === 'Graded') {
+            setAssignment(data);
+        } else {
+            // Data not found or feedback not available yet
+            setAssignment(null);
+        }
+        setLoading(false);
+    }
+    loadData();
+  }, [id]);
+
+  if (loading) {
+    return <FeedbackPageSkeleton />;
+  }
+
+  if (!assignment) {
+    // This will render the not-found UI if assignment is null after loading
     notFound();
   }
 
