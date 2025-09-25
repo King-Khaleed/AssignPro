@@ -4,6 +4,7 @@
 
 
 
+
 import { supabase } from './supabase';
 import type { Assignment, Submission, Course, Profile, CourseEnrollment } from './types';
 import { differenceInDays, isBefore } from 'date-fns';
@@ -174,7 +175,7 @@ export const getSubmissionsForLecturerAssignments = async (lecturerId: string): 
   
     const { data, error } = await supabase
       .from('submissions')
-      .select('*, student:profiles!student_id(id, full_name, email, registration_number)')
+      .select('*')
       .in('assignment_id', assignmentIds);
   
     if (error) {
@@ -363,5 +364,6 @@ export async function getLecturerCourses(lecturerId: string): Promise<Course[]> 
     
 
     
+
 
 

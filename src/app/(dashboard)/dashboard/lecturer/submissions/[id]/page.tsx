@@ -108,18 +108,35 @@ function GradeSubmissionDialog({ submission, onGrade }: { submission: Submission
     )
 }
 
+function getPathFromUrl(url: string) {
+    try {
+        const urlObj = new URL(url);
+        // The path we want is after `/object/public/submissions/`
+        // For example: `https://<...>.supabase.co/storage/v1/object/public/submissions/path/to/file.txt`
+        // becomes `path/to/file.txt`
+        const path = urlObj.pathname.split('/submissions/')[1];
+        return path ? decodeURIComponent(path) : null;
+    } catch (e) {
+        // If it's not a valid URL, it's likely already a path
+        return url;
+    }
+}
+
+
 function DownloadButton({ submission }: { submission: Submission }) {
     const { toast } = useToast();
     const [isDownloading, setIsDownloading] = useState(false);
 
     const handleDownload = async () => {
-        if (!submission.file_url) {
+        const filePath = getPathFromUrl(submission.file_url || '');
+
+        if (!filePath) {
             toast({ variant: 'destructive', title: 'Download Error', description: 'File path not found.' });
             return;
         }
 
         setIsDownloading(true);
-        const { data, error } = await getSignedUrlForFile(submission.file_url);
+        const { data, error } = await getSignedUrlForFile(filePath);
 
         if (error || !data) {
             toast({ variant: 'destructive', title: 'Download Failed', description: error || 'Could not create a secure download link.' });
@@ -183,11 +200,12 @@ export default function SubmissionsPage({ params }: Props) {
 
     try {
         for (const submission of assignmentSubmissions) {
-            if (submission.file_url) {
-                const { data: urlData, error } = await getSignedUrlForFile(submission.file_url);
+            const filePath = getPathFromUrl(submission.file_url || '');
+            if (filePath) {
+                const { data: urlData, error } = await getSignedUrlForFile(filePath);
 
                 if (error || !urlData) {
-                    console.error(`Failed to get signed URL for ${submission.file_url}`);
+                    console.error(`Failed to get signed URL for ${filePath}`);
                     continue;
                 }
                 
@@ -346,4 +364,5 @@ export default function SubmissionsPage({ params }: Props) {
     </div>
   );
 }
+
 
