@@ -5,6 +5,7 @@
 
 
 
+
 import { supabase } from './supabase';
 import type { Assignment, Submission, Course, Profile, CourseEnrollment } from './types';
 import { differenceInDays, isBefore } from 'date-fns';
@@ -230,10 +231,19 @@ export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitt
         return { data: null, error: uploadError };
     }
 
-    // 3. Create the submission record in the database, storing the file path
+    // 3. Get the public URL for the file
+    const { data: publicUrlData } = supabase.storage
+        .from('submissions')
+        .getPublicUrl(filePath);
+
+    if (!publicUrlData) {
+        return { data: null, error: new Error('Could not get public URL for the uploaded file.') };
+    }
+
+    // 4. Create the submission record in the database, storing the public URL
     const submissionData = {
         ...submission,
-        file_url: filePath, // Store the path, not a public URL
+        file_url: publicUrlData.publicUrl,
         file_name: file.name,
         file_size: file.size,
         submitted_at: new Date().toISOString(),
@@ -364,6 +374,7 @@ export async function getLecturerCourses(lecturerId: string): Promise<Course[]> 
     
 
     
+
 
 
 

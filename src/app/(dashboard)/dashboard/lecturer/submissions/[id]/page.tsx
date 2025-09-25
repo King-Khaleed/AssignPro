@@ -22,7 +22,6 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth.tsx';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
-import { getSignedUrlForFile } from '@/lib/actions';
 
 type Props = {
   params: { id: string };
@@ -108,62 +107,30 @@ function GradeSubmissionDialog({ submission, onGrade }: { submission: Submission
     )
 }
 
-function getPathFromUrl(url: string) {
-    try {
-        const urlObj = new URL(url);
-        // The path we want is after `/object/public/submissions/`
-        // For example: `https://<...>.supabase.co/storage/v1/object/public/submissions/path/to/file.txt`
-        // becomes `path/to/file.txt`
-        const path = urlObj.pathname.split('/submissions/')[1];
-        return path ? decodeURIComponent(path) : null;
-    } catch (e) {
-        // If it's not a valid URL, it's likely already a path
-        return url;
-    }
-}
-
-
 function DownloadButton({ submission }: { submission: Submission }) {
     const { toast } = useToast();
     const [isDownloading, setIsDownloading] = useState(false);
 
-    const handleDownload = async () => {
-        const filePath = getPathFromUrl(submission.file_url || '');
-
-        if (!filePath) {
-            toast({ variant: 'destructive', title: 'Download Error', description: 'File path not found.' });
-            return;
-        }
-
-        setIsDownloading(true);
-        const { data, error } = await getSignedUrlForFile(filePath);
-
-        if (error || !data) {
-            toast({ variant: 'destructive', title: 'Download Failed', description: error || 'Could not create a secure download link.' });
-            setIsDownloading(false);
-            return;
-        }
-
-        try {
-            // Use fetch to get the file, then save it. This handles CORS and other issues better.
-            const response = await fetch(data.signedUrl);
-            if (!response.ok) {
-                throw new Error(`Server responded with ${response.status}: ${response.statusText}`);
-            }
-            const blob = await response.blob();
-            saveAs(blob, submission.file_name || 'download');
-        } catch (fetchError: any) {
-            console.error('Fetch error for signed URL:', fetchError);
-            toast({ variant: 'destructive', title: 'Download Error', description: 'Could not fetch the file. The link may have expired or there was a network issue.' });
-        } finally {
-            setIsDownloading(false);
-        }
+    const handleDownload = async (e: React.MouseEvent<HTMLAnchorElement>) => {
+        // This is a simple link, but we can add logic here if needed in the future,
+        // for now we just let the browser handle the download.
+        // We can prevent default if we want to handle it via JS, e.g. for loading states.
     };
 
+    if (!submission.file_url) {
+        return (
+            <Button variant="ghost" size="icon" disabled>
+                <Download className="h-4 w-4 text-muted-foreground" />
+            </Button>
+        )
+    }
+
     return (
-        <Button variant="ghost" size="icon" onClick={handleDownload} disabled={isDownloading}>
-            {isDownloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-        </Button>
+        <a href={submission.file_url} download target="_blank" rel="noopener noreferrer" onClick={handleDownload}>
+            <Button variant="ghost" size="icon">
+                {isDownloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+            </Button>
+        </a>
     );
 }
 
@@ -194,24 +161,16 @@ export default function SubmissionsPage({ params }: Props) {
   const handleDownloadAll = async () => {
     if (!assignment || assignmentSubmissions.length === 0) return;
     setIsDownloadingZip(true);
-    toast({ title: 'Preparing ZIP file...', description: 'Creating secure links and compressing files. This may take a moment.' });
+    toast({ title: 'Preparing ZIP file...', description: 'Compressing files. This may take a moment.' });
 
     const zip = new JSZip();
 
     try {
         for (const submission of assignmentSubmissions) {
-            const filePath = getPathFromUrl(submission.file_url || '');
-            if (filePath) {
-                const { data: urlData, error } = await getSignedUrlForFile(filePath);
-
-                if (error || !urlData) {
-                    console.error(`Failed to get signed URL for ${filePath}`);
-                    continue;
-                }
-                
-                const response = await fetch(urlData.signedUrl);
+             if (submission.file_url) {
+                const response = await fetch(submission.file_url);
                 if (!response.ok) {
-                    console.error(`Failed to fetch ${urlData.signedUrl}: ${response.statusText}`);
+                    console.error(`Failed to fetch ${submission.file_url}: ${response.statusText}`);
                     continue; // Skip to the next file
                 }
                 const fileBlob = await response.blob();
@@ -364,5 +323,6 @@ export default function SubmissionsPage({ params }: Props) {
     </div>
   );
 }
+
 
 
