@@ -136,7 +136,7 @@ export default function SubmissionsPage({ params }: Props) {
     
     const headers = ['Student Name', 'Submission Date', 'Status', 'Grade'];
     const dataToExport = assignmentSubmissions.map(sub => [
-        (sub.student as Profile)?.full_name || 'Unknown Student',
+        sub.student?.full_name || 'Unknown Student',
         new Date(sub.submitted_at).toLocaleString(),
         sub.status,
         sub.grade || 'N/A'

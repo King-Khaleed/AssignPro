@@ -36,7 +36,11 @@ export type Assignment = Omit<Database['public']['Tables']['assignments']['Row']
  */
 export type Submission = Database['public']['Tables']['submissions']['Row'] & {
   /** The expanded profile from the student_id foreign key join */
-  student?: Profile | null;
+  student?: { 
+    registration_number: string | null,
+    full_name: string | null 
+  } | null;
 };
+
 
 

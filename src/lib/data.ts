@@ -182,41 +182,42 @@ export const getSubmissionsForLecturerAssignments = async (lecturerId: string): 
   
 
 export const getSubmissionsForAssignment = async (assignmentId: string): Promise<Submission[]> => {
-    const { data: submissions, error: submissionsError } = await supabase
-      .from('submissions')
-      .select(`*`)
-      .eq('assignment_id', assignmentId)
-      .order('submitted_at', { ascending: true });
-  
-    if (submissionsError) {
-      console.error('Error fetching submissions for assignment:', submissionsError.message);
-      return [];
+    const { data: submissions, error } = await supabase
+        .from('submissions')
+        .select('*')
+        .eq('assignment_id', assignmentId)
+        .order('submitted_at', { ascending: true });
+
+    if (error) {
+        console.error('Error fetching submissions:', error);
+        return [];
     }
 
     if (!submissions) {
         return [];
     }
 
-    // For each submission, fetch the student's profile
-    const submissionsWithProfiles = await Promise.all(
+    // Manually fetch student data for each submission
+    const enrichedSubmissions = await Promise.all(
         submissions.map(async (submission) => {
             const { data: profile, error: profileError } = await supabase
                 .from('profiles')
-                .select('*')
+                .select('registration_number, full_name')
                 .eq('id', submission.student_id)
-                .maybeSingle();
+                .single();
             
             if (profileError) {
-                console.error(`Error fetching profile for student ${submission.student_id}:`, profileError.message);
-                return { ...submission, student: null };
+                 console.error(`Error fetching profile for student ${submission.student_id}:`, profileError.message);
+                 return { ...submission, student: null };
             }
 
             return { ...submission, student: profile };
         })
     );
-  
-    return submissionsWithProfiles as Submission[];
-  };
+
+    console.log('Enriched submissions:', enrichedSubmissions);
+    return enrichedSubmissions as Submission[];
+};
   
 
 export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitted_at' | 'file_url' | 'file_name' | 'file_size' | 'status' | 'student' | 'grade' | 'feedback' | 'graded_at' | 'graded_by' | 'plagiarism_score' >, file: File) => {
