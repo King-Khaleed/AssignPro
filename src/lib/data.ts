@@ -204,7 +204,7 @@ export const getSubmissionsForAssignment = async (assignmentId: string): Promise
                 .from('profiles')
                 .select('registration_number, full_name')
                 .eq('id', submission.student_id)
-                .single();
+                .maybeSingle();
             
             if (profileError) {
                  console.error(`Error fetching profile for student ${submission.student_id}:`, profileError.message);
