@@ -1,3 +1,4 @@
+
 import { supabase } from './supabase';
 import type { Assignment, Submission, Course, Profile, CourseEnrollment } from './types';
 import { differenceInDays, isBefore } from 'date-fns';
@@ -212,21 +213,28 @@ export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitt
     }
 
     // 2. Upload the file to Supabase Storage
-    const filePath = `${submission.student_id}/${submission.assignment_id}/${file.name}`;
-    const { error: uploadError } = await supabase.storage
+    const fileExt = file.name.split('.').pop();
+    const fileName = `${Math.random()}.${fileExt}`;
+    const filePath = `${submission.student_id}/${submission.assignment_id}/${fileName}`;
+    const { data: uploadData, error: uploadError } = await supabase.storage
         .from('submissions')
-        .upload(filePath, file, { upsert: true });
+        .upload(filePath, file);
 
     if (uploadError) {
         console.error('File Upload Error:', uploadError.message);
         return { data: null, error: uploadError };
     }
+    
+    if (!uploadData?.path) {
+        console.error('File upload failed, no path returned.');
+        return { data: null, error: new Error('File upload failed.')};
+    }
 
     // 3. Create the submission record in the database, storing the file PATH
     const submissionData = {
         ...submission,
-        file_url: filePath, // Store the path, not the full URL
-        file_name: file.name,
+        file_url: uploadData.path, // Use the path from the successful upload response
+        file_name: file.name, // Keep the original file name for display
         file_size: file.size,
         submitted_at: new Date().toISOString(),
         status: 'submitted' as const,
@@ -240,6 +248,8 @@ export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitt
 
     if (error) {
         console.error('Database Insert Error:', error.message);
+        // If the DB insert fails, we should try to remove the uploaded file to avoid orphans.
+        await supabase.storage.from('submissions').remove([uploadData.path]);
     }
     
     return { data, error };
