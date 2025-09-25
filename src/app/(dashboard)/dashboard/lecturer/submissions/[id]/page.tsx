@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { ArrowLeft, Check, Download, Edit, AlertCircle, Loader2 } from 'lucide-react';
-import { cn, exportToCSV } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
@@ -20,8 +20,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth.tsx';
-import JSZip from 'jszip';
-import { saveAs } from 'file-saver';
 
 type Props = {
   params: { id: string };
@@ -108,15 +106,6 @@ function GradeSubmissionDialog({ submission, onGrade }: { submission: Submission
 }
 
 function DownloadButton({ submission }: { submission: Submission }) {
-    const { toast } = useToast();
-    const [isDownloading, setIsDownloading] = useState(false);
-
-    const handleDownload = async (e: React.MouseEvent<HTMLAnchorElement>) => {
-        // This is a simple link, but we can add logic here if needed in the future,
-        // for now we just let the browser handle the download.
-        // We can prevent default if we want to handle it via JS, e.g. for loading states.
-    };
-
     if (!submission.file_url) {
         return (
             <Button variant="ghost" size="icon" disabled>
@@ -126,9 +115,9 @@ function DownloadButton({ submission }: { submission: Submission }) {
     }
 
     return (
-        <a href={submission.file_url} download target="_blank" rel="noopener noreferrer" onClick={handleDownload}>
+        <a href={submission.file_url} download target="_blank" rel="noopener noreferrer">
             <Button variant="ghost" size="icon">
-                {isDownloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                <Download className="h-4 w-4" />
             </Button>
         </a>
     );
@@ -138,7 +127,7 @@ export default function SubmissionsPage({ params }: Props) {
   const { id } = React.use(params);
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
-  const [isDownloadingZip, setIsDownloadingZip] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
   const [assignment, setAssignment] = useState<Assignment | null>(null);
   const [assignmentSubmissions, setAssignmentSubmissions] = useState<Submission[]>([]);
 
@@ -160,36 +149,17 @@ export default function SubmissionsPage({ params }: Props) {
   
   const handleDownloadAll = async () => {
     if (!assignment || assignmentSubmissions.length === 0) return;
-    setIsDownloadingZip(true);
-    toast({ title: 'Preparing ZIP file...', description: 'Compressing files. This may take a moment.' });
+    setIsDownloading(true);
+    toast({ title: 'Initiating download...', description: 'Your browser will open a new tab for each file.' });
 
-    const zip = new JSZip();
-
-    try {
-        for (const submission of assignmentSubmissions) {
-             if (submission.file_url) {
-                const response = await fetch(submission.file_url);
-                if (!response.ok) {
-                    console.error(`Failed to fetch ${submission.file_url}: ${response.statusText}`);
-                    continue; // Skip to the next file
-                }
-                const fileBlob = await response.blob();
-                const fileName = `${submission.student_id}_${submission.id.substring(0,8)}_${submission.file_name}`;
-                zip.file(fileName, fileBlob);
-            }
-        }
-
-        const content = await zip.generateAsync({ type: 'blob' });
-        const filename = `${assignment.title.replace(/ /g, '_')}_submissions.zip`;
-        saveAs(content, filename);
-
-        toast({ title: 'Download Complete', description: 'The ZIP file has been saved.' });
-    } catch (error) {
-        console.error("Error creating ZIP file:", error);
-        toast({ variant: 'destructive', title: 'Download Failed', description: 'Could not create the ZIP file.' });
-    } finally {
-        setIsDownloadingZip(false);
+    for (const submission of assignmentSubmissions) {
+      if (submission.file_url) {
+        window.open(submission.file_url, '_blank');
+        // Add a small delay between opening tabs to avoid popup blockers
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
     }
+    setIsDownloading(false);
   }
 
   const SkeletonRow = () => (
@@ -260,8 +230,8 @@ export default function SubmissionsPage({ params }: Props) {
           <h1 className="text-3xl font-bold font-headline tracking-tight">{assignment.title}</h1>
           <p className="text-muted-foreground">Submissions for {(assignment.course as {name: string}).name}</p>
         </div>
-        <Button onClick={handleDownloadAll} disabled={assignmentSubmissions.length === 0 || isDownloadingZip}>
-          {isDownloadingZip ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+        <Button onClick={handleDownloadAll} disabled={assignmentSubmissions.length === 0 || isDownloading}>
+          {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
           Download All
         </Button>
       </div>
@@ -323,6 +293,3 @@ export default function SubmissionsPage({ params }: Props) {
     </div>
   );
 }
-
-
-
