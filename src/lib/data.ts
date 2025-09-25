@@ -1,4 +1,5 @@
 
+
 import { supabase } from './supabase';
 import type { Assignment, Submission, Course, Profile, CourseEnrollment } from './types';
 import { differenceInDays, isBefore } from 'date-fns';
@@ -203,7 +204,7 @@ export const getSubmissionsForAssignment = async (assignmentId: string): Promise
                 .from('profiles')
                 .select('*')
                 .eq('id', submission.student_id)
-                .single();
+                .maybeSingle();
             
             if (profileError) {
                 console.error(`Error fetching profile for student ${submission.student_id}:`, profileError.message);
