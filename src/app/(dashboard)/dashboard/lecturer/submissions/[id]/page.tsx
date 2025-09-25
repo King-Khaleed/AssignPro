@@ -20,6 +20,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth.tsx';
+import JSZip from 'jszip';
+import { saveAs } from 'file-saver';
 
 type Props = {
   params: { id: string };
@@ -129,23 +131,38 @@ export default function SubmissionsPage({ params }: Props) {
     loadData();
   }, [loadData]);
   
-  const handleDownloadAll = () => {
-    if (!assignment) return;
+  const handleDownloadAll = async () => {
+    if (!assignment || assignmentSubmissions.length === 0) return;
     setIsDownloading(true);
-    
-    const headers = ['Submission ID', 'Submission Date', 'Status', 'Grade'];
-    const dataToExport = assignmentSubmissions.map(sub => [
-        sub.id.substring(0, 8).toUpperCase(),
-        new Date(sub.submitted_at).toLocaleString(),
-        sub.status,
-        sub.grade || 'N/A'
-    ]);
+    toast({ title: 'Preparing ZIP file...', description: 'Downloading and compressing submissions. This may take a moment.' });
 
-    const filename = `${assignment.title.replace(/ /g, '_')}_submissions.csv`;
-    exportToCSV(headers, dataToExport, filename);
-    
-    toast({ title: 'Submissions Exported', description: `All submissions for "${assignment.title}" have been downloaded.` });
-    setIsDownloading(false);
+    const zip = new JSZip();
+
+    try {
+        for (const submission of assignmentSubmissions) {
+            if (submission.file_url) {
+                const response = await fetch(submission.file_url);
+                if (!response.ok) {
+                    console.error(`Failed to fetch ${submission.file_url}: ${response.statusText}`);
+                    continue; // Skip to the next file
+                }
+                const fileBlob = await response.blob();
+                const fileName = `${submission.student_id}_${submission.id.substring(0,8)}_${submission.file_name}`;
+                zip.file(fileName, fileBlob);
+            }
+        }
+
+        const content = await zip.generateAsync({ type: 'blob' });
+        const filename = `${assignment.title.replace(/ /g, '_')}_submissions.zip`;
+        saveAs(content, filename);
+
+        toast({ title: 'Download Complete', description: 'The ZIP file has been saved.' });
+    } catch (error) {
+        console.error("Error creating ZIP file:", error);
+        toast({ variant: 'destructive', title: 'Download Failed', description: 'Could not create the ZIP file.' });
+    } finally {
+        setIsDownloading(false);
+    }
   }
 
   const SkeletonRow = () => (
@@ -283,7 +300,3 @@ export default function SubmissionsPage({ params }: Props) {
     </div>
   );
 }
-
-    
-
-    
