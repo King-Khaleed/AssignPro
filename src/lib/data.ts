@@ -169,7 +169,7 @@ export const getSubmissionsForLecturerAssignments = async (lecturerId: string): 
   
     const { data, error } = await supabase
       .from('submissions')
-      .select('*, student:profiles(id, full_name, email)')
+      .select('*, student:student_id(id, full_name, email)')
       .in('assignment_id', assignmentIds);
   
     if (error) {
