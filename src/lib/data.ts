@@ -2,6 +2,7 @@
 
 
 
+
 import { supabase } from './supabase';
 import type { Assignment, Submission, Course, Profile, CourseEnrollment } from './types';
 import { differenceInDays, isBefore } from 'date-fns';
@@ -170,9 +171,10 @@ export const getSubmissionsForLecturerAssignments = async (lecturerId: string): 
       return [];
     }
   
+    // Explicitly define the join on student_id to avoid ambiguity
     const { data, error } = await supabase
       .from('submissions')
-      .select('*, student:profiles!student_id(id, full_name, email)')
+      .select('*, student:profiles!student_id(id, full_name, email, registration_number)')
       .in('assignment_id', assignmentIds);
   
     if (error) {
@@ -182,7 +184,6 @@ export const getSubmissionsForLecturerAssignments = async (lecturerId: string): 
     return data as unknown as Submission[];
   };
   
-
 export const getSubmissionsForAssignment = async (assignmentId: string): Promise<Submission[]> => {
     const { data, error } = await supabase
         .from('submissions')
@@ -197,7 +198,6 @@ export const getSubmissionsForAssignment = async (assignmentId: string): Promise
 
     return data || [];
 };
-  
 
 export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitted_at' | 'file_url' | 'file_name' | 'file_size' | 'status' | 'grade' | 'feedback' | 'graded_at' | 'graded_by' | 'plagiarism_score' >, file: File) => {
     
@@ -229,21 +229,10 @@ export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitt
         return { data: null, error: uploadError };
     }
 
-    // 3. Get the public URL of the uploaded file
-    const { data: { publicUrl } } = supabase.storage
-        .from('submissions')
-        .getPublicUrl(filePath);
-
-    if (!publicUrl) {
-        const urlError = new Error('Could not get public URL for the uploaded file.');
-        console.error(urlError.message);
-        return { data: null, error: urlError };
-    }
-
-    // 4. Create the submission record in the database
+    // 3. Create the submission record in the database, storing the file path
     const submissionData = {
         ...submission,
-        file_url: publicUrl,
+        file_url: filePath, // Store the path, not a public URL
         file_name: file.name,
         file_size: file.size,
         submitted_at: new Date().toISOString(),
@@ -374,3 +363,4 @@ export async function getLecturerCourses(lecturerId: string): Promise<Course[]> 
     
 
     
+

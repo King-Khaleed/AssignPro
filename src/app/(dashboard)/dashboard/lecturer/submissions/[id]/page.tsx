@@ -3,7 +3,7 @@
 'use client';
 
 import { getAssignmentById, getSubmissionsForAssignment, gradeSubmission } from '@/lib/data';
-import type { Assignment, Submission, Profile } from '@/lib/types';
+import type { Assignment, Submission } from '@/lib/types';
 import { notFound } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth.tsx';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
+import { getSignedUrlForFile } from '@/lib/actions';
 
 type Props = {
   params: { id: string };
@@ -107,11 +108,53 @@ function GradeSubmissionDialog({ submission, onGrade }: { submission: Submission
     )
 }
 
+function DownloadButton({ submission }: { submission: Submission }) {
+    const { toast } = useToast();
+    const [isDownloading, setIsDownloading] = useState(false);
+
+    const handleDownload = async () => {
+        if (!submission.file_url) {
+            toast({ variant: 'destructive', title: 'Download Error', description: 'File path not found.' });
+            return;
+        }
+
+        setIsDownloading(true);
+        const { data, error } = await getSignedUrlForFile(submission.file_url);
+
+        if (error || !data) {
+            toast({ variant: 'destructive', title: 'Download Failed', description: error || 'Could not create a secure download link.' });
+            setIsDownloading(false);
+            return;
+        }
+
+        try {
+            // Use fetch to get the file, then save it. This handles CORS and other issues better.
+            const response = await fetch(data.signedUrl);
+            if (!response.ok) {
+                throw new Error(`Server responded with ${response.status}: ${response.statusText}`);
+            }
+            const blob = await response.blob();
+            saveAs(blob, submission.file_name || 'download');
+        } catch (fetchError: any) {
+            console.error('Fetch error for signed URL:', fetchError);
+            toast({ variant: 'destructive', title: 'Download Error', description: 'Could not fetch the file. The link may have expired or there was a network issue.' });
+        } finally {
+            setIsDownloading(false);
+        }
+    };
+
+    return (
+        <Button variant="ghost" size="icon" onClick={handleDownload} disabled={isDownloading}>
+            {isDownloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+        </Button>
+    );
+}
+
 export default function SubmissionsPage({ params }: Props) {
   const { id } = React.use(params);
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
-  const [isDownloading, setIsDownloading] = useState(false);
+  const [isDownloadingZip, setIsDownloadingZip] = useState(false);
   const [assignment, setAssignment] = useState<Assignment | null>(null);
   const [assignmentSubmissions, setAssignmentSubmissions] = useState<Submission[]>([]);
 
@@ -133,17 +176,24 @@ export default function SubmissionsPage({ params }: Props) {
   
   const handleDownloadAll = async () => {
     if (!assignment || assignmentSubmissions.length === 0) return;
-    setIsDownloading(true);
-    toast({ title: 'Preparing ZIP file...', description: 'Downloading and compressing submissions. This may take a moment.' });
+    setIsDownloadingZip(true);
+    toast({ title: 'Preparing ZIP file...', description: 'Creating secure links and compressing files. This may take a moment.' });
 
     const zip = new JSZip();
 
     try {
         for (const submission of assignmentSubmissions) {
             if (submission.file_url) {
-                const response = await fetch(submission.file_url);
+                const { data: urlData, error } = await getSignedUrlForFile(submission.file_url);
+
+                if (error || !urlData) {
+                    console.error(`Failed to get signed URL for ${submission.file_url}`);
+                    continue;
+                }
+                
+                const response = await fetch(urlData.signedUrl);
                 if (!response.ok) {
-                    console.error(`Failed to fetch ${submission.file_url}: ${response.statusText}`);
+                    console.error(`Failed to fetch ${urlData.signedUrl}: ${response.statusText}`);
                     continue; // Skip to the next file
                 }
                 const fileBlob = await response.blob();
@@ -161,7 +211,7 @@ export default function SubmissionsPage({ params }: Props) {
         console.error("Error creating ZIP file:", error);
         toast({ variant: 'destructive', title: 'Download Failed', description: 'Could not create the ZIP file.' });
     } finally {
-        setIsDownloading(false);
+        setIsDownloadingZip(false);
     }
   }
 
@@ -233,8 +283,8 @@ export default function SubmissionsPage({ params }: Props) {
           <h1 className="text-3xl font-bold font-headline tracking-tight">{assignment.title}</h1>
           <p className="text-muted-foreground">Submissions for {(assignment.course as {name: string}).name}</p>
         </div>
-        <Button onClick={handleDownloadAll} disabled={assignmentSubmissions.length === 0 || isDownloading}>
-          {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+        <Button onClick={handleDownloadAll} disabled={assignmentSubmissions.length === 0 || isDownloadingZip}>
+          {isDownloadingZip ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
           Download All
         </Button>
       </div>
@@ -274,11 +324,7 @@ export default function SubmissionsPage({ params }: Props) {
                       <GradeSubmissionDialog submission={submission} onGrade={loadData} />
                     </TableCell>
                     <TableCell className="text-right">
-                       <Button variant="ghost" size="icon" asChild>
-                            <a href={submission.file_url} download target="_blank" rel="noopener noreferrer">
-                                <Download className="h-4 w-4" />
-                            </a>
-                        </Button>
+                       <DownloadButton submission={submission} />
                     </TableCell>
                   </TableRow>
                 ))
@@ -300,3 +346,4 @@ export default function SubmissionsPage({ params }: Props) {
     </div>
   );
 }
+
