@@ -30,3 +30,21 @@ export async function handlePlagiarismCheck(input: { text: string }): Promise<Pl
     return { error: 'An unexpected error occurred while checking for plagiarism. Please try again later.' };
   }
 }
+
+type SignedUrlResult = {
+    signedUrl?: string;
+    error?: string;
+}
+
+export async function getSignedUrl(filePath: string): Promise<SignedUrlResult> {
+    const { data, error } = await supabase.storage
+        .from('submissions')
+        .createSignedUrl(filePath, 60); // 60-second expiry
+
+    if (error) {
+        console.error('Error creating signed URL:', error.message);
+        return { error: 'Could not create a secure download link.' };
+    }
+    
+    return { signedUrl: data.signedUrl };
+}

@@ -181,7 +181,7 @@ export const getSubmissionsForLecturerAssignments = async (lecturerId: string): 
 export const getSubmissionsForAssignment = async (assignmentId: string): Promise<Submission[]> => {
     const { data, error } = await supabase
         .from('submissions')
-        .select('*')
+        .select(`*`)
         .eq('assignment_id', assignmentId)
         .order('submitted_at', { ascending: true });
 
@@ -222,19 +222,10 @@ export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitt
         return { data: null, error: uploadError };
     }
 
-    // 3. Get the public URL for the file
-    const { data: publicUrlData } = supabase.storage
-        .from('submissions')
-        .getPublicUrl(filePath);
-
-    if (!publicUrlData) {
-        return { data: null, error: new Error('Could not get public URL for the uploaded file.') };
-    }
-
-    // 4. Create the submission record in the database, storing the public URL
+    // 3. Create the submission record in the database, storing the file PATH
     const submissionData = {
         ...submission,
-        file_url: publicUrlData.publicUrl,
+        file_url: filePath, // Store the path, not the full URL
         file_name: file.name,
         file_size: file.size,
         submitted_at: new Date().toISOString(),
@@ -307,7 +298,7 @@ export async function getStudentsForLecturer(lecturerId: string): Promise<(Profi
             }
         };
         // Use a composite key to ensure uniqueness per student-course pair
-        studentMap.set(`${row.student_id}-${row.course_id}`, studentWithCourse as (Profile & { course: Course }));
+        studentMap.set(`${row.student_id}-${row.course.id}`, studentWithCourse as (Profile & { course: Course }));
     });
 
     return Array.from(studentMap.values());

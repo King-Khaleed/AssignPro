@@ -20,6 +20,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth.tsx';
+import { getSignedUrl } from '@/lib/actions';
+import JSZip from 'jszip';
+import { saveAs } from 'file-saver';
 
 type Props = {
   params: { id: string };
@@ -106,6 +109,31 @@ function GradeSubmissionDialog({ submission, onGrade }: { submission: Submission
 }
 
 function DownloadButton({ submission }: { submission: Submission }) {
+    const {toast} = useToast();
+    const [isDownloading, setIsDownloading] = useState(false);
+
+    const handleDownload = async () => {
+        if (!submission.file_url) return;
+        setIsDownloading(true);
+
+        const { signedUrl, error } = await getSignedUrl(submission.file_url);
+
+        if (error || !signedUrl) {
+            toast({ variant: 'destructive', title: 'Download failed', description: 'Could not create a secure download link.'});
+            setIsDownloading(false);
+            return;
+        }
+
+        try {
+            // Using window.open is a simple way to trigger download
+            window.open(signedUrl, '_blank');
+        } catch (e) {
+            toast({ variant: 'destructive', title: 'Download failed', description: 'Could not open download link.'});
+        } finally {
+            setIsDownloading(false);
+        }
+    }
+
     if (!submission.file_url) {
         return (
             <Button variant="ghost" size="icon" disabled>
@@ -115,11 +143,9 @@ function DownloadButton({ submission }: { submission: Submission }) {
     }
 
     return (
-        <a href={submission.file_url} download target="_blank" rel="noopener noreferrer">
-            <Button variant="ghost" size="icon">
-                <Download className="h-4 w-4" />
-            </Button>
-        </a>
+        <Button variant="ghost" size="icon" onClick={handleDownload} disabled={isDownloading}>
+            {isDownloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+        </Button>
     );
 }
 
@@ -150,15 +176,36 @@ export default function SubmissionsPage({ params }: Props) {
   const handleDownloadAll = async () => {
     if (!assignment || assignmentSubmissions.length === 0) return;
     setIsDownloading(true);
-    toast({ title: 'Initiating downloads...', description: 'Your browser will open a new tab for each file.' });
+    toast({ title: 'Preparing ZIP file...', description: 'Fetching and compressing files. This may take a moment.' });
+    
+    const zip = new JSZip();
 
     for (const submission of assignmentSubmissions) {
-        if (submission.file_url) {
-            window.open(submission.file_url, '_blank');
-            // Add a small delay between opening tabs to avoid popup blockers
-            await new Promise(resolve => setTimeout(resolve, 300));
+      if (submission.file_url) {
+        const { signedUrl, error } = await getSignedUrl(submission.file_url);
+        if (error || !signedUrl) {
+            toast({ variant: 'destructive', title: 'Download Skipped', description: `Could not get file for submission ${submission.id.substring(0,8)}`});
+            continue;
         }
+
+        try {
+            const response = await fetch(signedUrl);
+            const fileBlob = await response.blob();
+            const fileName = `${submission.student_id}_${submission.id.substring(0, 8)}_${submission.file_name}`;
+            zip.file(fileName, fileBlob);
+        } catch (e) {
+             toast({ variant: 'destructive', title: 'Download Error', description: `Failed to fetch file for submission ${submission.id.substring(0,8)}`});
+        }
+      }
     }
+    
+    zip.generateAsync({ type: "blob" }).then((content) => {
+        saveAs(content, `${assignment.title.replace(/ /g, "_")}_submissions.zip`);
+        toast({ title: 'Download Starting!', description: 'Your ZIP file is being downloaded.' });
+    }).catch(err => {
+        toast({ variant: 'destructive', title: 'ZIP Creation Failed', description: 'Could not create the ZIP file.'});
+    });
+
     setIsDownloading(false);
   }
 
