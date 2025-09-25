@@ -1,11 +1,3 @@
-
-
-
-
-
-
-
-
 import { supabase } from './supabase';
 import type { Assignment, Submission, Course, Profile, CourseEnrollment } from './types';
 import { differenceInDays, isBefore } from 'date-fns';
@@ -185,7 +177,7 @@ export const getSubmissionsForLecturerAssignments = async (lecturerId: string): 
     }
     return data as unknown as Submission[];
   };
-  
+
 export const getSubmissionsForAssignment = async (assignmentId: string): Promise<Submission[]> => {
     const { data, error } = await supabase
         .from('submissions')
@@ -197,8 +189,7 @@ export const getSubmissionsForAssignment = async (assignmentId: string): Promise
         console.error('Error fetching submissions:', error);
         return [];
     }
-
-    return data || [];
+    return data;
 };
 
 export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitted_at' | 'file_url' | 'file_name' | 'file_size' | 'status' | 'grade' | 'feedback' | 'graded_at' | 'graded_by' | 'plagiarism_score' >, file: File) => {
@@ -327,7 +318,7 @@ export const getAllCourses = async (): Promise<(Course & { lecturer: Profile | n
         .from('courses')
         .select(`
             *,
-            lecturer:profiles(full_name)
+            lecturer:profiles!lecturer_id(full_name)
         `);
     if (error) {
         console.error("Error fetching all courses:", error);
@@ -370,11 +361,3 @@ export async function getLecturerCourses(lecturerId: string): Promise<Course[]> 
     }
     return data;
 }
-
-    
-
-    
-
-
-
-
