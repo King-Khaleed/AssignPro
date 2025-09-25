@@ -64,7 +64,7 @@ function GradeSubmissionDialog({ submission, onGrade }: { submission: Submission
         }
     };
 
-    const studentName = (submission.student as Profile)?.full_name || "this student";
+    const studentName = submission.student?.full_name || "this student";
 
     return (
         <Dialog>
@@ -179,7 +179,7 @@ export default function SubmissionsPage({ params }: Props) {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Student Name</TableHead>
+                  <TableHead>Registration No.</TableHead>
                   <TableHead>Submission Date</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Grade</TableHead>
@@ -234,7 +234,7 @@ export default function SubmissionsPage({ params }: Props) {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Student Name</TableHead>
+                <TableHead>Registration No.</TableHead>
                 <TableHead>Submission Date</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Grade</TableHead>
@@ -246,7 +246,7 @@ export default function SubmissionsPage({ params }: Props) {
               {assignmentSubmissions.length > 0 ? (
                 assignmentSubmissions.map((submission) => (
                   <TableRow key={submission.id}>
-                    <TableCell className="font-medium">{submission.student?.full_name || 'Unknown Student'}</TableCell>
+                    <TableCell className="font-medium">{submission.student?.registration_number || 'N/A'}</TableCell>
                     <TableCell>{new Date(submission.submitted_at).toLocaleDateString()}</TableCell>
                     <TableCell>
                       <Badge variant="outline" className={cn("text-xs", statusStyles[submission.status])}>
