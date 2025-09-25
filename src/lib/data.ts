@@ -318,7 +318,7 @@ export const getAllCourses = async (): Promise<(Course & { lecturer: Profile | n
         .from('courses')
         .select(`
             *,
-            lecturer:profiles!lecturer_id(full_name)
+            lecturer:profiles!courses_lecturer_id_fkey(full_name)
         `);
     if (error) {
         console.error("Error fetching all courses:", error);

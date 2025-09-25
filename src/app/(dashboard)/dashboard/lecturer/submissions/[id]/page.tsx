@@ -150,14 +150,14 @@ export default function SubmissionsPage({ params }: Props) {
   const handleDownloadAll = async () => {
     if (!assignment || assignmentSubmissions.length === 0) return;
     setIsDownloading(true);
-    toast({ title: 'Initiating download...', description: 'Your browser will open a new tab for each file.' });
+    toast({ title: 'Initiating downloads...', description: 'Your browser will open a new tab for each file.' });
 
     for (const submission of assignmentSubmissions) {
-      if (submission.file_url) {
-        window.open(submission.file_url, '_blank');
-        // Add a small delay between opening tabs to avoid popup blockers
-        await new Promise(resolve => setTimeout(resolve, 300));
-      }
+        if (submission.file_url) {
+            window.open(submission.file_url, '_blank');
+            // Add a small delay between opening tabs to avoid popup blockers
+            await new Promise(resolve => setTimeout(resolve, 300));
+        }
     }
     setIsDownloading(false);
   }
