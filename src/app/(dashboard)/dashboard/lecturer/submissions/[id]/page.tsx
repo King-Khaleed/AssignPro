@@ -64,7 +64,7 @@ function GradeSubmissionDialog({ submission, onGrade }: { submission: Submission
         }
     };
 
-    const studentName = submission.student?.full_name || "this student";
+    const studentName = "this student";
 
     return (
         <Dialog>
@@ -114,7 +114,7 @@ export default function SubmissionsPage({ params }: Props) {
   const [assignmentSubmissions, setAssignmentSubmissions] = useState<Submission[]>([]);
 
   const loadData = useCallback(async () => {
-    // No need to set loading to true here, will be handled by initial load
+    setLoading(true);
     const [assignmentData, submissionsData] = await Promise.all([
       getAssignmentById(id),
       getSubmissionsForAssignment(id)
@@ -126,7 +126,6 @@ export default function SubmissionsPage({ params }: Props) {
   }, [id]);
 
   useEffect(() => {
-    setLoading(true);
     loadData();
   }, [loadData]);
   
@@ -134,9 +133,9 @@ export default function SubmissionsPage({ params }: Props) {
     if (!assignment) return;
     setIsDownloading(true);
     
-    const headers = ['Student Name', 'Submission Date', 'Status', 'Grade'];
+    const headers = ['Submission ID', 'Submission Date', 'Status', 'Grade'];
     const dataToExport = assignmentSubmissions.map(sub => [
-        sub.student?.full_name || 'Unknown Student',
+        sub.id.substring(0, 8).toUpperCase(),
         new Date(sub.submitted_at).toLocaleString(),
         sub.status,
         sub.grade || 'N/A'
@@ -179,7 +178,7 @@ export default function SubmissionsPage({ params }: Props) {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Registration No.</TableHead>
+                  <TableHead>Submission ID</TableHead>
                   <TableHead>Submission Date</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Grade</TableHead>
@@ -234,7 +233,7 @@ export default function SubmissionsPage({ params }: Props) {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Registration No.</TableHead>
+                <TableHead>Submission ID</TableHead>
                 <TableHead>Submission Date</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Grade</TableHead>
@@ -246,7 +245,7 @@ export default function SubmissionsPage({ params }: Props) {
               {assignmentSubmissions.length > 0 ? (
                 assignmentSubmissions.map((submission) => (
                   <TableRow key={submission.id}>
-                    <TableCell className="font-medium">{submission.student?.registration_number || 'N/A'}</TableCell>
+                    <TableCell className="font-medium font-mono text-xs">{submission.id.substring(0, 8).toUpperCase()}</TableCell>
                     <TableCell>{new Date(submission.submitted_at).toLocaleDateString()}</TableCell>
                     <TableCell>
                       <Badge variant="outline" className={cn("text-xs", statusStyles[submission.status])}>
@@ -284,5 +283,7 @@ export default function SubmissionsPage({ params }: Props) {
     </div>
   );
 }
+
+    
 
     

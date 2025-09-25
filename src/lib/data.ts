@@ -1,5 +1,6 @@
 
 
+
 import { supabase } from './supabase';
 import type { Assignment, Submission, Course, Profile, CourseEnrollment } from './types';
 import { differenceInDays, isBefore } from 'date-fns';
@@ -182,7 +183,7 @@ export const getSubmissionsForLecturerAssignments = async (lecturerId: string): 
   
 
 export const getSubmissionsForAssignment = async (assignmentId: string): Promise<Submission[]> => {
-    const { data: submissions, error } = await supabase
+    const { data, error } = await supabase
         .from('submissions')
         .select('*')
         .eq('assignment_id', assignmentId)
@@ -193,34 +194,11 @@ export const getSubmissionsForAssignment = async (assignmentId: string): Promise
         return [];
     }
 
-    if (!submissions) {
-        return [];
-    }
-
-    // Manually fetch student data for each submission
-    const enrichedSubmissions = await Promise.all(
-        submissions.map(async (submission) => {
-            const { data: profile, error: profileError } = await supabase
-                .from('profiles')
-                .select('registration_number, full_name')
-                .eq('id', submission.student_id)
-                .maybeSingle();
-            
-            if (profileError) {
-                 console.error(`Error fetching profile for student ${submission.student_id}:`, profileError.message);
-                 return { ...submission, student: null };
-            }
-
-            return { ...submission, student: profile };
-        })
-    );
-
-    console.log('Enriched submissions:', enrichedSubmissions);
-    return enrichedSubmissions as Submission[];
+    return data || [];
 };
   
 
-export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitted_at' | 'file_url' | 'file_name' | 'file_size' | 'status' | 'student' | 'grade' | 'feedback' | 'graded_at' | 'graded_by' | 'plagiarism_score' >, file: File) => {
+export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitted_at' | 'file_url' | 'file_name' | 'file_size' | 'status' | 'grade' | 'feedback' | 'graded_at' | 'graded_by' | 'plagiarism_score' >, file: File) => {
     
     // 1. Check if a submission already exists for this student and assignment
     const { data: existingSubmission, error: checkError } = await supabase
@@ -391,5 +369,7 @@ export async function getLecturerCourses(lecturerId: string): Promise<Course[]> 
     }
     return data;
 }
+
+    
 
     
