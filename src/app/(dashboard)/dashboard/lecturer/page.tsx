@@ -58,13 +58,13 @@ export default function LecturerDashboard() {
   const handleDownloadSubmissions = async () => {
     setIsDownloading('submissions');
     
-    const headers = ['Assignment Title', 'Course', 'Student Name', 'Submission Date', 'Status'];
+    const headers = ['Submission ID', 'Assignment Title', 'Course', 'Submission Date', 'Status'];
     const dataToExport = allSubmissions.map(sub => {
         const assignment = allAssignments.find(a => a.id === sub.assignment_id);
         return [
+            sub.id.substring(0,8).toUpperCase(),
             assignment?.title || 'N/A',
             (assignment?.course as {name: string})?.name || 'N/A',
-            (sub.student as Profile)?.full_name || 'N/A',
             new Date(sub.submitted_at).toLocaleString(),
             sub.status
         ];
@@ -79,13 +79,13 @@ export default function LecturerDashboard() {
     setIsDownloading('grades');
     const gradedSubmissions = allSubmissions.filter(sub => sub.status === 'graded');
 
-    const headers = ['Assignment Title', 'Course', 'Student Name', 'Grade', 'Graded Date', 'Feedback'];
+    const headers = ['Submission ID', 'Assignment Title', 'Course', 'Grade', 'Graded Date', 'Feedback'];
     const dataToExport = gradedSubmissions.map(sub => {
         const assignment = allAssignments.find(a => a.id === sub.assignment_id);
         return [
+            sub.id.substring(0,8).toUpperCase(),
             assignment?.title || 'N/A',
             (assignment?.course as {name: string})?.name || 'N/A',
-            (sub.student as Profile)?.full_name || 'N/A',
             sub.grade,
             sub.graded_at ? new Date(sub.graded_at).toLocaleString() : 'N/A',
             sub.feedback || '',
