@@ -1,0 +1,20 @@
+# Netlify configuration file for a Next.js project.
+
+[build]
+  # Command to build the project.
+  command = "npm run build"
+
+  # Directory to publish after the build is complete.
+  # For Next.js, this is the .next directory.
+  publish = ".next"
+
+[dev]
+  # When running `netlify dev`, this sets the framework
+  # and port for the local development server.
+  framework = "next"
+  port = 9002
+
+[[plugins]]
+  # Essential Next.js plugin for Netlify.
+  # This handles server-side rendering, ISR, image optimization, etc.
+  package = "@netlify/plugin-nextjs"

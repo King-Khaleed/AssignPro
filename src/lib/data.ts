@@ -179,82 +179,123 @@ export const getSubmissionsForLecturerAssignments = async (lecturerId: string): 
     return data as unknown as Submission[];
   };
 
-export const getSubmissionsForAssignment = async (assignmentId: string): Promise<Submission[]> => {
+
+
+  export const getSubmissionsForAssignment = async (assignmentId: string): Promise<Submission[]> => { 
+    // 1. Fetch all submissions for this assignment
     const { data, error } = await supabase
-        .from('submissions')
-        .select(`*`)
-        .eq('assignment_id', assignmentId)
-        .order('submitted_at', { ascending: true });
-
+      .from('submissions')
+      .select('*')
+      .eq('assignment_id', assignmentId);
+  
     if (error) {
-        console.error('Error fetching submissions:', error);
-        return [];
+      console.error('Error fetching submissions:', error.message);
+      return [];
     }
-    return data;
-};
+  
+    if (!data) return [];
+  
+    // 2. For each submission, create a signed URL
+    const submissionsWithUrls = await Promise.all(
+      data.map(async (submission) => {
+        let signedUrl: string | null = null;
+  
+        if (submission.file_url) {
+          const { data: urlData, error: urlError } = await supabase.storage
+            .from('submissions')
+            .createSignedUrl(submission.file_url, 60 * 60); // valid for 1 hour
+  
+          if (urlError) {
+            console.error(`Error creating signed URL for ${submission.id}:`, urlError.message);
+          } else {
+            signedUrl = urlData?.signedUrl || null;
+          }
+        }
+  
+        return {
+          ...submission,
+          signed_url: signedUrl, // add signed_url field
+        };
+      })
+    );
+  
+    return submissionsWithUrls;
+  };
+  
 
-export const addSubmission = async (submission: Omit<Submission, 'id' | 'submitted_at' | 'file_url' | 'file_name' | 'file_size' | 'status' | 'grade' | 'feedback' | 'graded_at' | 'graded_by' | 'plagiarism_score' >, file: File) => {
-    
-    // 1. Check if a submission already exists for this student and assignment
+export const addSubmission = async (
+    submission: Omit<
+      Submission,
+      | 'id'
+      | 'submitted_at'
+      | 'file_url'
+      | 'file_name'
+      | 'file_size'
+      | 'status'
+      | 'grade'
+      | 'feedback'
+      | 'graded_at'
+      | 'graded_by'
+      | 'plagiarism_score'
+    >,
+    file: File
+  ) => {
+    // 1. Check for existing submission
     const { data: existingSubmission, error: checkError } = await supabase
-        .from('submissions')
-        .select('id')
-        .eq('assignment_id', submission.assignment_id)
-        .eq('student_id', submission.student_id)
-        .single();
-
-    if (checkError && checkError.code !== 'PGRST116') { // PGRST116: 'exact-one' rows not found
-        console.error('Error checking for existing submission:', checkError.message);
-        return { data: null, error: new Error('Database error checking for existing submission.') };
+      .from('submissions')
+      .select('id')
+      .eq('assignment_id', submission.assignment_id)
+      .eq('student_id', submission.student_id)
+      .single();
+  
+    if (checkError && checkError.code !== 'PGRST116') {
+      console.error('Error checking for existing submission:', checkError.message);
+      return { data: null, error: new Error('Database error checking for existing submission.') };
     }
-
+  
     if (existingSubmission) {
-        return { data: null, error: new Error('You have already submitted this assignment. You cannot submit again.') };
+      return { data: null, error: new Error('You have already submitted this assignment. You cannot submit again.') };
     }
-
-    // 2. Upload the file to Supabase Storage
+  
+    // 2. Upload file to Supabase Storage
     const fileExt = file.name.split('.').pop();
     const fileName = `${Math.random()}.${fileExt}`;
     const filePath = `${submission.student_id}/${submission.assignment_id}/${fileName}`;
-    const { data: uploadData, error: uploadError } = await supabase.storage
-        .from('submissions')
-        .upload(filePath, file);
-
+  
+    const { error: uploadError } = await supabase.storage
+      .from('submissions')
+      .upload(filePath, file);
+  
     if (uploadError) {
-        console.error('File Upload Error:', uploadError.message);
-        return { data: null, error: uploadError };
+      console.error('File Upload Error:', uploadError.message);
+      return { data: null, error: uploadError };
     }
-    
-    if (!uploadData?.path) {
-        console.error('File upload failed, no path returned.');
-        return { data: null, error: new Error('File upload failed.')};
-    }
-
-    // 3. Create the submission record in the database, storing the file PATH
+  
+    // 3. Save ONLY the filePath in DB
     const submissionData = {
-        ...submission,
-        file_url: uploadData.path, // Use the path from the successful upload response
-        file_name: file.name, // Keep the original file name for display
-        file_size: file.size,
-        submitted_at: new Date().toISOString(),
-        status: 'submitted' as const,
+      ...submission,
+      file_url: filePath,   // only path, not URL
+      file_name: file.name,
+      file_size: file.size,
+      submitted_at: new Date().toISOString(),
+      status: 'submitted' as const,
     };
-    
+  
     const { data, error } = await supabase
-        .from('submissions')
-        .insert(submissionData)
-        .select()
-        .single();
-
+      .from('submissions')
+      .insert(submissionData)
+      .select()
+      .single();
+  
     if (error) {
-        console.error('Database Insert Error:', error.message);
-        // If the DB insert fails, we should try to remove the uploaded file to avoid orphans.
-        await supabase.storage.from('submissions').remove([uploadData.path]);
+      console.error('Database Insert Error:', error.message);
+      // clean up orphan file
+      await supabase.storage.from('submissions').remove([filePath]);
     }
-    
+  
     return { data, error };
-};
-
+  };
+    
 export const gradeSubmission = async ({ submissionId, grade, feedback, lecturerId }: { submissionId: string; grade: number; feedback: string; lecturerId: string; }) => {
     const { data, error } = await supabase
         .from('submissions')

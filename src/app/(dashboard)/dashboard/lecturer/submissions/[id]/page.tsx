@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { ArrowLeft, Check, Download, Edit, AlertCircle, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { use, useState, useEffect, useCallback } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -108,50 +108,35 @@ function GradeSubmissionDialog({ submission, onGrade }: { submission: Submission
     )
 }
 
-function DownloadButton({ submission }: { submission: Submission }) {
-    const {toast} = useToast();
-    const [isDownloading, setIsDownloading] = useState(false);
+function DownloadButton({ submission }: { submission: Submission & { signed_url?: string } }) {
+  const { toast } = useToast();
+  const [isDownloading, setIsDownloading] = useState(false);
 
-    const handleDownload = async () => {
-        if (!submission.file_url) return;
-        setIsDownloading(true);
-
-        const { signedUrl, error } = await getSignedUrl(submission.file_url);
-
-        if (error || !signedUrl) {
-            toast({ variant: 'destructive', title: 'Download failed', description: 'Could not create a secure download link.'});
-            setIsDownloading(false);
-            return;
-        }
-
-        try {
-            // Using window.open is a simple way to trigger download
-            window.open(signedUrl, '_blank');
-        } catch (e) {
-            toast({ variant: 'destructive', title: 'Download failed', description: 'Could not open download link.'});
-        } finally {
-            setIsDownloading(false);
-        }
+  const handleDownload = async () => {
+    if (!submission.signed_url) {
+      toast({ variant: 'destructive', title: 'Download failed', description: 'No signed URL available.' });
+      return;
     }
 
-    if (!submission.file_url) {
-        return (
-            <Button variant="ghost" size="icon" disabled>
-                <Download className="h-4 w-4 text-muted-foreground" />
-            </Button>
-        )
+    setIsDownloading(true);
+    try {
+      window.open(submission.signed_url, '_blank'); // opens signed URL directly
+    } catch (e) {
+      toast({ variant: 'destructive', title: 'Download failed', description: 'Could not open file.' });
+    } finally {
+      setIsDownloading(false);
     }
+  };
 
-    return (
-        <Button variant="ghost" size="icon" onClick={handleDownload} disabled={isDownloading}>
-            {isDownloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-        </Button>
-    );
+  return (
+    <Button variant="ghost" size="icon" onClick={handleDownload} disabled={isDownloading}>
+      {isDownloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+    </Button>
+  );
 }
 
 export default function SubmissionsPage({ params }: Props) {
-  const { id } = React.use(params);
-  const { toast } = useToast();
+  const { id } = use(params); // ✅ unwrap the promise  const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [isDownloading, setIsDownloading] = useState(false);
   const [assignment, setAssignment] = useState<Assignment | null>(null);
@@ -175,40 +160,66 @@ export default function SubmissionsPage({ params }: Props) {
   
   const handleDownloadAll = async () => {
     if (!assignment || assignmentSubmissions.length === 0) return;
+  
     setIsDownloading(true);
-    toast({ title: 'Preparing ZIP file...', description: 'Fetching and compressing files. This may take a moment.' });
-    
+    toast({
+      title: 'Preparing ZIP file...',
+      description: 'Fetching and compressing files. This may take a moment.',
+    });
+  
     const zip = new JSZip();
-
+  
     for (const submission of assignmentSubmissions) {
-      if (submission.file_url) {
-        const { signedUrl, error } = await getSignedUrl(submission.file_url);
-        if (error || !signedUrl) {
-            toast({ variant: 'destructive', title: 'Download Skipped', description: `Could not get file for submission ${submission.id.substring(0,8)}`});
-            continue;
-        }
-
+      if (submission.signed_url) {
         try {
-            const response = await fetch(signedUrl);
-            const fileBlob = await response.blob();
-            const fileName = `${submission.student_id}_${submission.id.substring(0, 8)}_${submission.file_name}`;
-            zip.file(fileName, fileBlob);
+          const response = await fetch(submission.signed_url);
+          if (!response.ok) {
+            throw new Error(`Failed to fetch file for ${submission.id}`);
+          }
+  
+          const fileBlob = await response.blob();
+          const fileName = `${submission.student_id}_${submission.id.substring(
+            0,
+            8
+          )}_${submission.file_name}`;
+          zip.file(fileName, fileBlob);
         } catch (e) {
-             toast({ variant: 'destructive', title: 'Download Error', description: `Failed to fetch file for submission ${submission.id.substring(0,8)}`});
+          toast({
+            variant: 'destructive',
+            title: 'Download Error',
+            description: `Failed to fetch file for submission ${submission.id.substring(
+              0,
+              8
+            )}`,
+          });
         }
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Missing file',
+          description: `No signed URL for submission ${submission.id.substring(0, 8)}`,
+        });
       }
     }
-    
-    zip.generateAsync({ type: "blob" }).then((content) => {
-        saveAs(content, `${assignment.title.replace(/ /g, "_")}_submissions.zip`);
-        toast({ title: 'Download Starting!', description: 'Your ZIP file is being downloaded.' });
-    }).catch(err => {
-        toast({ variant: 'destructive', title: 'ZIP Creation Failed', description: 'Could not create the ZIP file.'});
-    });
-
+  
+    try {
+      const content = await zip.generateAsync({ type: 'blob' });
+      saveAs(content, `${assignment.title.replace(/ /g, '_')}_submissions.zip`);
+      toast({
+        title: 'Download Starting!',
+        description: 'Your ZIP file is being downloaded.',
+      });
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        title: 'ZIP Creation Failed',
+        description: 'Could not create the ZIP file.',
+      });
+    }
+  
     setIsDownloading(false);
-  }
-
+  };
+  
   const SkeletonRow = () => (
     <TableRow>
       <TableCell><Skeleton className="h-5 w-24" /></TableCell>

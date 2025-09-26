@@ -16,17 +16,9 @@ export default function DashboardLayout({
   const router = useRouter();
 
   useEffect(() => {
-    console.log("Dashboard Layout Auth Check:", { isLoading, session, user });
     if (!isLoading) {
       if (!session) {
-        console.log("No session, redirecting to /login");
         router.push('/login');
-      } else if (!user) {
-        // Session exists but profile is not loaded yet or doesn't exist.
-        // The auth hook is trying to fetch it.
-        // We can show a loading state here or wait.
-        // For now, we will show loading until user object is available.
-        console.log("Session exists, but user profile not yet loaded.");
       }
     }
   }, [session, user, isLoading, router]);
@@ -48,7 +40,6 @@ export default function DashboardLayout({
   if (!user) {
       // This part might be briefly visible before the useEffect redirects.
       // Or we can redirect here directly.
-      // router.push('/login'); // This can cause render-loop issues if not handled carefully.
       return null; // Render nothing while redirecting
   }
 
