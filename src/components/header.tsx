@@ -23,6 +23,9 @@ import {
   SheetContent,
   SheetClose,
   SheetTrigger,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
 } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -94,6 +97,10 @@ export function Header({ user }: { user: Profile }) {
           </Button>
         </SheetTrigger>
         <SheetContent side="left">
+          <SheetHeader className="sr-only">
+             <SheetTitle>Mobile Menu</SheetTitle>
+             <SheetDescription>Main navigation for the AssignPro application.</SheetDescription>
+          </SheetHeader>
           <nav className="grid gap-6 text-lg font-medium">
             <Link href={dashboardHref} className="flex items-center gap-2 text-lg font-semibold text-primary mb-4">
               <Book className="h-6 w-6" />

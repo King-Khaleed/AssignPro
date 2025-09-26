@@ -137,6 +137,7 @@ function DownloadButton({ submission }: { submission: Submission & { signed_url?
 
 export default function SubmissionsPage({ params }: Props) {
   const { id } = use(params); // ✅ unwrap the promise  const { toast } = useToast();
+  const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [isDownloading, setIsDownloading] = useState(false);
   const [assignment, setAssignment] = useState<Assignment | null>(null);
